@@ -9,6 +9,7 @@ export const K = {
   week: (n) => `gd:week:${n}`,
   picks: (n) => `gd:picks:${n}`,
   lb: (n) => `gd:lb:${n}`,
+  cards: (n) => `gd:cards:${n}`, // hole-by-hole scorecards for the whole field
 };
 
 export async function loadConfig() {

@@ -48,6 +48,8 @@ export default wrap(async (req, res) => {
     results,
   };
   await store.set(K.lb(week), body);
+  // Hole-by-hole scorecards, kept separately so the leaderboard stays light for six phones.
+  await store.set(K.cards(week), { ts: body.ts, final: body.final, ...L.extractScorecards(raw) });
 
   // Persist results when something new is known.
   const prev = rec.result || {};

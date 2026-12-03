@@ -581,3 +581,95 @@ export function parseDraftOrders(json, tournaments, degens) {
   }
   return { orders: out, errors };
 }
+
+// ───────────────────────── Scorecards ─────────────────────────
+// ESPN nests each hole inside each round: { period: <hole>, value: <strokes>, scoreType: { displayValue: "-1" } }.
+// Par for a hole = strokes − score-to-par on that hole. If ESPN ever omits the score-to-par, we fall
+// back to what most of the field shot on that hole (almost always par).
+
+function holeRel(h) {
+  const st = h && h.scoreType;
+  const v = st && (st.displayValue ?? st.value);
+  return v == null || v === '' ? null : parseToPar(v);
+}
+
+const mode = (arr) => {
+  const n = new Map();
+  for (const x of arr) n.set(x, (n.get(x) || 0) + 1);
+  let best = null, bestN = 0;
+  for (const [x, c] of n) if (c > bestN || (c === bestN && x < best)) { best = x; bestN = c; }
+  return best;
+};
+
+// Compact per-golfer hole data for a whole event: players[key].r[round][hole] = [strokes, rel].
+export function extractScorecards(ev) {
+  const comp = (ev.competitions || [])[0] || {};
+  const players = {};
+  const parVotes = [0, 1, 2, 3].map(() => Array.from({ length: 18 }, () => ({ exact: [], strokes: [] })));
+  for (const c of comp.competitors || []) {
+    const a = c.athlete || {};
+    const name = a.displayName || a.fullName || '';
+    if (!name) continue;
+    const r = [0, 1, 2, 3].map(() => Array.from({ length: 18 }, () => null));
+    for (const ls of c.linescores || []) {
+      const ri = Number(ls.period) - 1;
+      if (!(ri >= 0 && ri <= 3)) continue;
+      for (const h of ls.linescores || []) {
+        const hi = Number(h.period) - 1;
+        if (!(hi >= 0 && hi <= 17) || h.value == null || !(Number(h.value) > 0)) continue;
+        const strokes = Number(h.value);
+        const rel = holeRel(h);
+        r[ri][hi] = [strokes, rel];
+        if (rel != null) parVotes[ri][hi].exact.push(strokes - rel);
+        parVotes[ri][hi].strokes.push(strokes);
+      }
+    }
+    players[nameKey(name)] = { name, id: String(a.id || c.id || ''), r };
+  }
+  // Field par per round/hole: exact (from score-to-par) when available, else the most common score.
+  const fieldPar = parVotes.map((round) => round.map((v) => {
+    if (v.exact.length) return mode(v.exact);
+    if (v.strokes.length >= 3) return Math.min(5, Math.max(3, mode(v.strokes)));
+    return null;
+  }));
+  return { players, fieldPar };
+}
+
+export function scoreType(rel) {
+  if (rel == null) return null;
+  if (rel <= -2) return 'eagle';
+  if (rel === -1) return 'birdie';
+  if (rel === 0) return 'par';
+  if (rel === 1) return 'bogey';
+  return 'double';
+}
+
+// One golfer's card, ready to draw: 4 rounds × 18 holes with par, strokes, and type.
+export function buildScorecard(cards, golferKey) {
+  const p = cards && cards.players && cards.players[golferKey];
+  if (!p) return null;
+  const rounds = p.r.map((holes, ri) => {
+    const row = holes.map((cell, hi) => {
+      const fp = cards.fieldPar && cards.fieldPar[ri] ? cards.fieldPar[ri][hi] : null;
+      const strokes = cell ? cell[0] : null;
+      let rel = cell ? cell[1] : null;
+      // Golfer's own par when ESPN told us; otherwise the field's par for this hole.
+      const par = strokes != null && rel != null ? strokes - rel : fp;
+      if (strokes != null && rel == null && par != null) rel = strokes - par;
+      return { hole: hi + 1, par, strokes, rel, type: scoreType(rel) };
+    });
+    const sum = (list, k) => (list.some((h) => h[k] != null) ? list.reduce((s, h) => s + (h[k] || 0), 0) : null);
+    const out = row.slice(0, 9), inn = row.slice(9);
+    const played = row.filter((h) => h.strokes != null);
+    return {
+      round: ri + 1,
+      holes: row,
+      played: played.length,
+      out: { par: out.every((h) => h.par != null) ? sum(out, 'par') : null, strokes: sum(out, 'strokes') },
+      in: { par: inn.every((h) => h.par != null) ? sum(inn, 'par') : null, strokes: sum(inn, 'strokes') },
+      total: { par: row.every((h) => h.par != null) ? sum(row, 'par') : null, strokes: sum(row, 'strokes') },
+      toPar: played.length && played.every((h) => h.rel != null) ? played.reduce((s, h) => s + h.rel, 0) : null,
+    };
+  });
+  return { name: p.name, id: p.id, key: golferKey, rounds };
+}

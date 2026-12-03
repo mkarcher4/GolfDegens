@@ -64,7 +64,8 @@ export function mockScoreboard({ stage = 'r3', seed = 7, name = 'The American Ex
         if (k === period - 1 && state !== 'post') linescores.push({ period: k + 1, value: 0, displayValue: '-', teeTime: '2027-01-21T18:40:00Z', linescores: [] });
         continue;
       }
-      const hs = p.rounds[k].slice(0, holesPlayed);
+      const PARS = [4, 4, 3, 5, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 5, 4];
+      const hs = p.rounds[k].slice(0, holesPlayed).map((h) => ({ ...h, scoreType: { displayValue: fmt(h.value - PARS[h.period - 1]) } }));
       const strokes = hs.reduce((s, h) => s + h.value, 0);
       const par = [4, 4, 3, 5, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 5, 4].slice(0, holesPlayed).reduce((a, b) => a + b, 0);
       total += strokes - par;

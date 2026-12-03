@@ -267,3 +267,29 @@ test('positions only count golfers who have started (early starters are T1, not 
   const pre = L.normalizeEspnEvent({ ...ev, competitions: [{ ...ev.competitions[0], competitors: Array.from({ length: 5 }, (_, k) => comp(k + 1)) }] });
   assert.ok(pre.players.every((p) => p.pos === '–' && p.toPar == null));
 });
+
+test('scorecards: par from ESPN score-to-par, field fallback, symbols, totals', () => {
+  const PARS = [4, 4, 3, 5, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 5, 4];
+  const holes = (scores, withType = true) => scores.map((v, i) => ({ period: i + 1, value: v, ...(withType ? { scoreType: { displayValue: L.fmtToPar(v - PARS[i]) } } : {}) }));
+  const golfer = (id, name, r1, withType) => ({ id, athlete: { id, displayName: name }, linescores: [{ period: 1, value: r1.reduce((a, b) => a + b, 0), displayValue: '-', linescores: holes(r1, withType) }] });
+  const even = PARS.slice();
+  const star = PARS.map((p, i) => (i === 0 ? p - 2 : i === 1 ? p - 1 : i === 2 ? p + 1 : i === 3 ? p + 2 : p)); // eagle, birdie, bogey, double
+  const partial = star.slice(0, 5);
+  const ev = { competitions: [{ competitors: [golfer('1', 'Star Player', star), golfer('2', 'Even Steven', even), golfer('3', 'Half Way', partial), golfer('4', 'Field Guy', even)] }] };
+  const cards = L.extractScorecards(ev);
+  const sc = L.buildScorecard(cards, L.nameKey('Star Player'));
+  const r1 = sc.rounds[0];
+  assert.deepEqual(r1.holes.map((h) => h.par), PARS);
+  assert.deepEqual(r1.holes.slice(0, 5).map((h) => h.type), ['eagle', 'birdie', 'bogey', 'double', 'par']);
+  assert.deepEqual([r1.out.par, r1.in.par, r1.total.par, r1.total.strokes, r1.toPar, r1.played], [36, 36, 72, 72, 0, 18]);
+  const half = L.buildScorecard(cards, L.nameKey('Half Way')).rounds[0];
+  assert.equal(half.played, 5);
+  assert.equal(half.holes[10].par, 4); // unplayed holes still show par from the field
+  assert.equal(half.holes[10].strokes, null);
+  assert.equal(L.buildScorecard(cards, 'nobody'), null);
+  // ESPN without per-hole score-to-par: par comes from what most of the field shot
+  const noType = { competitions: [{ competitors: [golfer('1', 'Star Player', star, false), golfer('2', 'A', even, false), golfer('3', 'B', even, false), golfer('4', 'C', even, false)] }] };
+  const fb = L.buildScorecard(L.extractScorecards(noType), L.nameKey('Star Player')).rounds[0];
+  assert.deepEqual(fb.holes.map((h) => h.par), PARS);
+  assert.deepEqual(fb.holes.slice(0, 4).map((h) => h.type), ['eagle', 'birdie', 'bogey', 'double']);
+});
