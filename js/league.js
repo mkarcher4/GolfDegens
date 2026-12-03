@@ -35,10 +35,10 @@ export function cleanTournamentName(name) {
 
 export function formatFor(t, roundsOverride) {
   const isTourChamp = /\btour championship\b/i.test(t.name);
-  if (isTourChamp) return { rounds: roundsOverride || 4, dfl: true, mmgwCount: roundsOverride || 4, label: '4 rounds + DFL' };
+  if (isTourChamp) { const r = roundsOverride || 4; return { rounds: r, dfl: true, mmgwCount: r, label: `${r}-Round Draft + DFL` }; }
   const rounds = roundsOverride || Number(t.rounds) || (Number(t.tier) === 1 ? 8 : 6);
   // Best 4 (best 5 in 8-round drafts), or every golfer when the draft is shorter than that.
-  return { rounds, dfl: false, mmgwCount: Math.min(rounds >= 8 ? 5 : 4, rounds), label: `${rounds} rounds` };
+  return { rounds, dfl: false, mmgwCount: Math.min(rounds >= 8 ? 5 : 4, rounds), label: `${rounds}-Round Draft` };
 }
 
 // Rows may carry optional extras: "week" (a fixed id, so adding an event never renumbers
