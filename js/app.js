@@ -862,24 +862,48 @@ document.addEventListener('change', async (e) => {
 
 // ───────────────────────── Who am I ─────────────────────────
 function whoAmI() {
+  // Each phone is locked to the initials picked the first time. Switching needs the commissioner PIN
+  // (or commissioner mode already unlocked on this phone).
   const m = $('#modal');
+  const firstTime = !S.me;
+  const needPin = !firstTime && !S.adminPin;
   let pick = S.me;
+  let err = '';
   const draw = () => {
-    m.innerHTML = `<form method="dialog" class="modal-b">
-      <h3>Which Degen are you?</h3>
-      <div class="muted" style="font-size:14px">This phone will draft as this Degen. You can change it anytime from the top-right corner.</div>
+    const intro = firstTime
+      ? 'This phone will draft as these initials. <b>Pick carefully</b>: only the commissioner can change it later.'
+      : S.adminPin ? 'Commissioner mode: choose who this phone drafts as.' : 'This phone is locked to your initials. Only the commissioner can switch it.';
+    m.innerHTML = `<div class="modal-b">
+      <h3>${firstTime ? 'Which Degen are you?' : `You're drafting as ${esc(S.me)}`}</h3>
+      <div class="muted" style="font-size:14px">${intro}</div>
       <div class="who-grid">${S.config.degens.map((d) => `<button type="button" data-me="${d}" aria-pressed="${pick === d}">${d}</button>`).join('')}</div>
-      <div class="field"><label for="pinIn">League PIN (if your league uses one)</label><input id="pinIn" type="password" inputmode="numeric" value="${esc(S.pin)}" autocomplete="off"></div>
-      <div class="modal-actions"><button class="btn primary" value="ok" ${pick ? '' : 'disabled'}>Done</button></div>
-    </form>`;
+      ${needPin && pick !== S.me ? '<div class="field"><label for="whoPin">Commissioner PIN</label><input id="whoPin" type="password" inputmode="numeric" autocomplete="off"></div>' : ''}
+      ${err ? `<div class="help" style="margin-top:8px;color:var(--red);font-weight:600">${esc(err)}</div>` : ''}
+      <div class="modal-actions">
+        ${firstTime ? '' : '<button class="btn" type="button" id="whoClose">Close</button>'}
+        <button class="btn primary" type="button" id="whoDone" ${pick && (firstTime || pick !== S.me) ? '' : 'disabled'}>${firstTime ? 'Done' : 'Switch'}</button>
+      </div>
+    </div>`;
+    const pinEl = $('#whoPin', m);
+    if (pinEl) pinEl.focus();
   };
   draw();
-  m.onclick = (e) => { const b = e.target.closest('[data-me]'); if (b) { pick = b.dataset.me; draw(); } };
-  m.onclose = () => {
-    if (pick) { S.me = pick; localStorage.setItem('gd.me', pick); }
-    const p = $('#pinIn') && $('#pinIn').value.trim();
-    S.pin = p || ''; localStorage.setItem('gd.pin', S.pin);
+  m.oncancel = (e) => { if (!S.me) e.preventDefault(); }; // can't skip choosing the first time
+  m.onclick = async (e) => {
+    const b = e.target.closest('[data-me]');
+    if (b) { pick = b.dataset.me; err = ''; return draw(); }
+    if (e.target.closest('#whoClose')) return m.close();
+    if (!e.target.closest('#whoDone') || !pick) return;
+    if (needPin && pick !== S.me) {
+      const pin = ($('#whoPin', m) || {}).value || '';
+      try { await api('/api/admin', { pin: pin.trim(), action: 'checkPin' }); }
+      catch { err = 'Wrong commissioner PIN'; return draw(); }
+    }
+    S.me = pick;
+    localStorage.setItem('gd.me', pick);
+    m.close();
     render();
+    toast(`This phone drafts as ${pick}`);
   };
   m.showModal();
 }
