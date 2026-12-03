@@ -258,3 +258,59 @@ button, a, input, select, textarea, label, [data-week], .tabs-bottom, .tabs-top 
 html, body { overscroll-behavior: none; }
 /* Scrolling lists inside the page stop at their ends instead of dragging the page along. */
 .players, .scroll, .filters, .order-strip, dialog { overscroll-behavior: contain; }
+
+/* ── Tournament Scoring: phone fit + expanded view ── */
+.nm-short { display: none; }
+.icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 28px; padding: 0 !important; }
+@media (max-width: 600px) {
+  .upd-word { display: none; }
+  /* Degen + Round 1 + Round 2 (golfer and score) exactly fill the screen; swipe for later rounds. */
+  .team-wrap { --gw: calc((100vw - 24px - 46px - 2 * 48px) / 2); }
+  .team-table { table-layout: fixed; width: calc(46px + var(--rounds) * (var(--gw) + 48px)); }
+  .team-table col.c-degen { width: 46px; }
+  .team-table col.c-golfer { width: var(--gw); }
+  .team-table col.c-score { width: 48px; }
+  .team-table th, .team-table td { padding: 7px 4px; }
+  .team-table th.round { min-width: 0; }
+  .team-table td.gcell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .team-table td.sc { padding: 6px 4px 6px 0; }
+  .team-table .score { min-width: 40px; padding: 3px 4px; }
+  .team-table .degen-tag { min-width: 0; padding: 2px 5px; }
+  .team-table .nm-full { display: none; }
+  .team-table .nm-short { display: inline; }
+  .team-table .tag-cut { margin-left: 3px; }
+}
+html.overlay-open, html.overlay-open body { overflow: hidden; }
+.full-overlay { position: fixed; inset: 0; z-index: 40; background: var(--bg); display: flex; flex-direction: column; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); overscroll-behavior: contain; }
+.fo-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: var(--navy); color: #fff; }
+.fo-head h2 { margin: 0; font-size: 14px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; }
+.fo-head .fo-sub { color: rgba(255,255,255,.7); font-size: 12px; margin-top: 2px; }
+.fo-head .btn { margin-left: auto; }
+.fo-body { flex: 1; overflow: auto; background: #fff; overscroll-behavior: contain; }
+.full-overlay .note { flex: none; }
+.team-table.compact th, .team-table.compact td { font-size: 12.5px; padding: 6px 5px; }
+.team-table.compact .nm-full { display: none; }
+.team-table.compact .nm-short { display: inline; }
+.team-table.compact th.round { min-width: 0; }
+.team-table.compact .score { min-width: 36px; padding: 2px 4px; font-size: 12px; }
+/* Upright phone grid: Degens across, rounds down */
+.team-grid { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.team-grid th, .team-grid td { padding: 6px 2px; text-align: center; vertical-align: top; white-space: normal; }
+.team-grid thead th { background: var(--blue); position: sticky; top: 0; z-index: 1; padding: 7px 2px; }
+.team-grid thead th:first-child { width: 34px; }
+.team-grid thead .degen-tag { min-width: 0; padding: 2px 4px; font-size: 11.5px; }
+.team-grid th.rd { font-size: 11px; font-weight: 800; color: var(--ink-2); background: #F6F8FA; }
+.team-grid tbody tr + tr td, .team-grid tbody tr + tr th { border-top: 1px solid var(--line); }
+.team-grid td { font-size: 11.5px; line-height: 1.2; }
+.team-grid td.me-col { background: #F4F8FF; }
+.team-grid .g-nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 3px; }
+.team-grid .g-sc .score { min-width: 0; width: 100%; max-width: 44px; padding: 2px 0; font-size: 11.5px; }
+.team-grid .pick-next { color: var(--blue); font-weight: 700; }
+.fo-head .btn { color: var(--navy); border-color: #fff; }
+/* Expanded table always fits the screen width: names shorten, columns share the space. */
+.full-overlay .team-table.compact { table-layout: fixed; width: 100%; min-width: 640px; }
+.full-overlay .team-table.compact col.c-degen { width: 46px; }
+.full-overlay .team-table.compact col.c-score { width: 44px; }
+.full-overlay .team-table.compact col.c-golfer { width: auto; }
+.full-overlay .team-table.compact td.gcell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.full-overlay .team-table.compact .degen-tag { min-width: 0; padding: 2px 5px; }

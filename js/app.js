@@ -139,7 +139,7 @@ function parseRoute() {
   S.route = { tab, week };
 }
 const go = (hash) => { if (location.hash === hash) render(); else location.hash = hash; };
-window.addEventListener('hashchange', () => { parseRoute(); S.armed = null; S.skipDirty = true; render(); window.scrollTo(0, 0); });
+window.addEventListener('hashchange', () => { parseRoute(); S.armed = null; S.teamsExpanded = false; S.skipDirty = true; render(); window.scrollTo(0, 0); });
 
 function renderTabs() {
   const html = TABS.map((t) => `<button type="button" data-tab="${t.id}" ${S.route.tab === t.id ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${t.icon}</svg><span>${t.label}</span></button>`).join('');
@@ -219,12 +219,13 @@ function renderWeek() {
 
   if (!ds.complete) html += renderDraft(ds, players);
 
-  html += renderTeams(ds, players, own);
+  html += renderTeams(ds, players);
 
   html += `<div class="grid-2" style="margin-bottom:14px">${renderMMGW(ds, lb)}${renderFrlCard(ds, sw, res, players, own)}</div>`;
 
   html += renderLeaderboard(ds, lb, own);
 
+  html += renderTeamsFull(ds, players);
   return html;
 }
 
@@ -351,48 +352,98 @@ function renderDraft(ds, players) {
 }
 
 // "Updated 12:19 PM · Refresh" — lives in the header of the first scores card.
-function refreshCtl(w) {
+function refreshCtl(w, withExpand) {
   const lb = S.lb[w];
-  if (!lb || !lb.ts) return '';
+  const expand = withExpand ? '<button type="button" id="teamsExpand" class="icon-btn" aria-label="Expand to all rounds" title="Show all rounds"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' : '';
+  if (!lb || !lb.ts) return expand ? `<span class="right refresh-ctl">${expand}</span>` : '';
   const t = new Date(lb.ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  return `<span class="right refresh-ctl">${lb.stale ? '<span class="neg-amt">ESPN unreachable · </span>' : ''}<span class="faint">Updated ${t}</span><button type="button" id="refreshLb" ${S.lbLoading[w] ? 'disabled' : ''}>${S.lbLoading[w] ? 'Refreshing…' : 'Refresh'}</button></span>`;
+  return `<span class="right refresh-ctl">${lb.stale ? '<span class="neg-amt">ESPN unreachable · </span>' : ''}<span class="faint"><span class="upd-word">Updated </span>${t}</span><button type="button" id="refreshLb" ${S.lbLoading[w] ? 'disabled' : ''}>${S.lbLoading[w] ? 'Refreshing…' : 'Refresh'}</button>${expand}</span>`;
 }
 
 // ── Tournament scoring (team table) ──
-function renderTeams(ds, players, own) {
+const shortName = (n) => { const p = String(n).trim().split(/\s+/); return p.length < 2 ? n : `${p[0][0]}. ${p.slice(1).join(' ')}`; };
+const lastName = (n) => { const p = String(n).trim().split(/\s+/); return p.length < 2 ? n : p.slice(1).join(' '); };
+
+// Everything both views need: which golfer each Degen has in each round, and how he's doing.
+function teamData(ds, players) {
   const { r, fmt, picks, clock } = ds;
   const order = r.order || [];
-  if (!order.length && !picks.length) return '';
   const lb = lbFor(ds.t.week);
   const degens = order.length ? order : [...new Set(picks.map((p) => p.degen))];
   const totalRounds = fmt.rounds + (fmt.dfl ? 1 : 0);
   const counted = {};
   for (const d of degens) counted[d] = new Set(L.mmgwFor(picks.filter((p) => p.degen === d), lb, fmt).counted);
+  const roundLabel = (i, short) => (fmt.dfl && i === totalRounds ? (short ? 'DFL' : 'DFL pick') : short ? `R${i}` : `Round ${i}`);
+  const cell = (d, i) => {
+    const pk = picks.find((p) => p.degen === d && p.round === i);
+    if (!pk) return { empty: true, isNext: !!(clock && clock.degen === d && clock.round === i) };
+    const pl = L.findPlayer(players, pk.golfer);
+    const out = !!pl && pl.status !== 'active';
+    return { pk, pl, out, isCounted: !!pl && counted[d].has(pl.key) };
+  };
+  const scoreHtml = (c) => (!c.pl ? '<span class="faint">–</span>' : c.out ? `<span class="score num out-score">${c.pl.toPar == null ? c.pl.status.toUpperCase() : L.fmtToPar(c.pl.toPar)}</span>` : scoreCell(c.pl.toPar));
+  return { degens, totalRounds, roundLabel, cell, scoreHtml, fmt };
+}
 
-  let head = '<th class="sticky-col">Degen</th>';
-  for (let i = 1; i <= totalRounds; i++) head += `<th class="round">${fmt.dfl && i === totalRounds ? 'DFL pick' : `Round ${i}`}</th><th class="c">Score</th>`;
+function teamTable(td, { compact } = {}) {
+  const { degens, totalRounds, roundLabel, cell, scoreHtml } = td;
+  let cols = '<col class="c-degen">', head = '<th class="sticky-col">Degen</th>';
+  for (let i = 1; i <= totalRounds; i++) {
+    cols += '<col class="c-golfer"><col class="c-score">';
+    head += `<th class="round">${roundLabel(i, compact)}</th><th class="c">Score</th>`;
+  }
   const rows = degens.map((d) => {
     let cells = `<td class="sticky-col">${degenTag(d)}</td>`;
     for (let i = 1; i <= totalRounds; i++) {
-      const pk = picks.find((p) => p.degen === d && p.round === i);
-      if (!pk) {
-        const isNext = clock && clock.degen === d && clock.round === i;
-        cells += `<td class="${isNext ? 'pick-next' : 'pick-empty'}">${isNext ? 'On the clock' : '—'}</td><td></td>`;
-        continue;
-      }
-      const pl = L.findPlayer(players, pk.golfer);
-      const out = pl && pl.status !== 'active';
-      const isCounted = pl && counted[d].has(pl.key);
-      cells += `<td><span class="golfer ${out ? 'cut' : ''} ${isCounted ? 'counted' : ''}">${esc(pk.golfer.name)}</span>${out ? `<span class="tag-cut">${pl.status.toUpperCase()}</span>` : ''}</td>
-        <td class="c sc">${!pl ? '<span class="faint">–</span>' : out ? `<span class="score num out-score">${pl.toPar == null ? pl.status.toUpperCase() : L.fmtToPar(pl.toPar)}</span>` : scoreCell(pl.toPar)}</td>`;
+      const c = cell(d, i);
+      if (c.empty) { cells += `<td class="${c.isNext ? 'pick-next' : 'pick-empty'}">${c.isNext ? 'On the clock' : '—'}</td><td></td>`; continue; }
+      const name = esc(c.pk.golfer.name);
+      cells += `<td class="gcell" title="${name}"><span class="golfer ${c.out ? 'cut' : ''} ${c.isCounted ? 'counted' : ''}"><span class="nm-full">${name}</span><span class="nm-short">${esc(shortName(c.pk.golfer.name))}</span></span>${c.out ? `<span class="tag-cut">${c.pl.status.toUpperCase()}</span>` : ''}</td>
+        <td class="c sc">${scoreHtml(c)}</td>`;
     }
     return `<tr class="${d === S.me ? 'me' : ''}">${cells}</tr>`;
   }).join('');
+  return `<table class="team-table ${compact ? 'compact' : ''}" style="--rounds:${totalRounds}"><colgroup>${cols}</colgroup><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+// Upright phone: Degens across, rounds down, so every round fits without sideways scrolling.
+function teamGrid(td) {
+  const { degens, totalRounds, roundLabel, cell, scoreHtml } = td;
+  const head = `<th></th>${degens.map((d) => `<th class="c">${degenTag(d)}</th>`).join('')}`;
+  let rows = '';
+  for (let i = 1; i <= totalRounds; i++) {
+    rows += `<tr><th class="rd">${roundLabel(i, true)}</th>${degens.map((d) => {
+      const c = cell(d, i);
+      if (c.empty) return `<td class="${c.isNext ? 'pick-next' : 'pick-empty'}">${c.isNext ? 'Up' : '—'}</td>`;
+      return `<td class="${d === S.me ? 'me-col' : ''}" title="${esc(c.pk.golfer.name)}"><div class="g-nm golfer ${c.out ? 'cut' : ''} ${c.isCounted ? 'counted' : ''}">${esc(lastName(c.pk.golfer.name))}</div><div class="g-sc">${c.out ? `<span class="score num out-score">${c.pl.status.toUpperCase()}</span>` : scoreHtml(c)}</div></td>`;
+    }).join('')}</tr>`;
+  }
+  return `<table class="team-grid"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function renderTeams(ds, players) {
+  if (!(ds.r.order || []).length && !ds.picks.length) return '';
+  const td = teamData(ds, players);
   return `<section class="card">
-    <div class="card-h"><h2>Tournament Scoring</h2>${refreshCtl(ds.t.week)}</div>
-    <div class="scroll"><table class="team-table"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>
-    <div class="note">Bold golfers are the ${fmt.mmgwCount} counting toward each Degen's MMGW score.</div>
+    <div class="card-h"><h2>Tournament Scoring</h2>${refreshCtl(ds.t.week, true)}</div>
+    <div class="scroll"><div class="team-wrap">${teamTable(td)}</div></div>
+    <div class="note">Bold golfers are the ${td.fmt.mmgwCount} counting toward each Degen's MMGW score.</div>
   </section>`;
+}
+
+// Full-screen view of every round.
+function renderTeamsFull(ds, players) {
+  if (!S.teamsExpanded || (!(ds.r.order || []).length && !ds.picks.length)) return '';
+  const td = teamData(ds, players);
+  const upright = window.innerWidth < 600;
+  return `<div class="full-overlay" role="dialog" aria-modal="true" aria-label="Tournament Scoring, all rounds">
+    <div class="fo-head">
+      <div><h2>Tournament Scoring</h2><div class="faint fo-sub">${esc(ds.t.name)} · all ${td.totalRounds} rounds</div></div>
+      <button class="btn sm" type="button" id="teamsClose">Close</button>
+    </div>
+    <div class="fo-body">${upright ? teamGrid(td) : `<div class="scroll">${teamTable(td, { compact: true })}</div>`}</div>
+    <div class="note">Bold = counting toward MMGW.${upright ? ' Turn your phone sideways for the full table.' : ''}</div>
+  </div>`;
 }
 
 // ── MMGW index ──
@@ -725,6 +776,7 @@ function render() {
     .filter((el) => el.type !== 'file' && (el.type === 'checkbox' ? el.checked !== el.defaultChecked : el.tagName === 'SELECT' ? [...el.options].some((o) => o.selected !== o.defaultSelected) : el.value !== el.defaultValue))
     .map((el) => [el.id, el.type === 'checkbox' ? el.checked : el.value]);
   S.skipDirty = false;
+  document.documentElement.classList.toggle('overlay-open', !!S.teamsExpanded && S.route.tab === 'week');
   view.innerHTML = S.route.tab === 'money' ? renderMoney() : S.route.tab === 'schedule' ? renderSchedule() : S.route.tab === 'admin' ? renderAdmin() : renderWeek();
   for (const [id, v] of dirty) {
     const el = document.getElementById(id);
@@ -743,6 +795,8 @@ document.addEventListener('click', async (e) => {
   if (el.dataset.week && el.matches('.arrow')) return go(`#/week/${el.dataset.week}`);
   if (el.matches('tr[data-week]')) return go(`#/week/${el.dataset.week}`);
   if (el.dataset.lbf) { S.lbFilter = el.dataset.lbf; return render(); }
+  if (el.id === 'teamsExpand') { S.teamsExpanded = true; return render(); }
+  if (el.id === 'teamsClose') { S.teamsExpanded = false; return render(); }
   if (el.id === 'refreshLb') { const w0 = S.route.week; S.lbLoading[w0] = false; const p = loadLb(w0, true); render(); await p; if (S.lb[w0]) S.lb[w0]._fetchedAt = Date.now(); toast('Leaderboard refreshed'); return render(); }
 
   if (el.dataset.pick) {
@@ -913,6 +967,10 @@ function whoAmI() {
   };
   m.showModal();
 }
+
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.teamsExpanded) { S.teamsExpanded = false; render(); } });
+let resizeT;
+window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (S.teamsExpanded) render(); }, 150); });
 
 // ───────────────────────── No zoom ─────────────────────────
 // iPhone Safari ignores "user-scalable=no", so block its pinch gesture events directly.
