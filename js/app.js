@@ -426,8 +426,7 @@ function renderTeams(ds, players) {
   const td = teamData(ds, players);
   return `<section class="card">
     <div class="card-h"><h2>Tournament Scoring</h2>${refreshCtl(ds.t.week, true)}</div>
-    <div class="scroll" id="teamScroll"><div class="team-wrap">${teamTable(td)}</div></div>
-    <div class="hscroll hidden" id="teamScrollBar"><span class="hs-lbl">R1</span><input type="range" min="0" max="1000" step="1" value="0" aria-label="Scroll the table to later rounds"><span class="hs-lbl">R${td.totalRounds}</span></div>
+    <div class="scroll"><div class="team-wrap">${teamTable(td)}</div></div>
     <div class="note">Bold golfers are the ${td.fmt.mmgwCount} counting toward each Degen's MMGW score.</div>
   </section>`;
 }
@@ -771,7 +770,6 @@ function render() {
   const focusId = document.activeElement && document.activeElement.id;
   const caret = focusId === 'draftSearch' ? document.activeElement.selectionStart : null;
   const scrollPlayers = $('.players') ? $('.players').scrollTop : 0;
-  const teamScrollLeft = $('#teamScroll') ? $('#teamScroll').scrollLeft : 0;
   S._season = null;
   // Keep anything typed but not yet saved (e.g. a pick edit) across background refreshes.
   const dirty = S.skipDirty ? [] : [...view.querySelectorAll('input[id], textarea[id], select[id]')]
@@ -787,7 +785,6 @@ function render() {
   }
   if (focusId && $(`#${focusId}`)) { const el = $(`#${focusId}`); el.focus(); if (caret != null) el.setSelectionRange(caret, caret); }
   if ($('.players')) $('.players').scrollTop = scrollPlayers;
-  wireTeamScroll(teamScrollLeft);
   schedulePoll();
 }
 
@@ -974,25 +971,6 @@ function whoAmI() {
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.teamsExpanded) { S.teamsExpanded = false; render(); } });
 let resizeT;
 window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (S.teamsExpanded) render(); }, 150); });
-
-// Always-visible scroll bar under Tournament Scoring (iPhone hides native scrollbars).
-function wireTeamScroll(restoreLeft) {
-  const box = $('#teamScroll'), bar = $('#teamScrollBar');
-  if (!box || !bar) return;
-  const range = $('input', bar);
-  if (restoreLeft) box.scrollLeft = restoreLeft;
-  const sync = () => {
-    const max = box.scrollWidth - box.clientWidth;
-    bar.classList.toggle('hidden', max <= 2);
-    if (max <= 2) return;
-    range.style.setProperty('--thumb', `${Math.max(14, (box.clientWidth / box.scrollWidth) * 100)}%`);
-    range.value = String(Math.round((box.scrollLeft / max) * 1000));
-  };
-  box.addEventListener('scroll', sync, { passive: true });
-  range.addEventListener('input', () => { box.scrollLeft = (Number(range.value) / 1000) * (box.scrollWidth - box.clientWidth); });
-  sync();
-}
-window.addEventListener('resize', () => { const b = $('#teamScroll'); if (b) b.dispatchEvent(new Event('scroll')); });
 
 // ───────────────────────── No zoom ─────────────────────────
 // iPhone Safari ignores "user-scalable=no", so block its pinch gesture events directly.
