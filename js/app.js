@@ -143,16 +143,21 @@ const go = (hash) => { if (location.hash === hash) render(); else location.hash 
 window.addEventListener('hashchange', () => { parseRoute(); S.armed = null; S.lbHoldH = 0; S.teamsExpanded = false; S.card = null; S.skipDirty = true; render(); window.scrollTo(0, 0); });
 
 function renderTabs() {
-  const html = TABS.map((t) => `<button type="button" data-tab="${t.id}" ${S.route.tab === t.id ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${t.icon}</svg><span>${t.label}</span></button>`).join('');
+  // Commish isn't a tab any more — it's the gear button next to your initials.
+  const tabs = TABS.filter((t) => t.id !== 'admin');
+  const html = tabs.map((t) => `<button type="button" data-tab="${t.id}" ${S.route.tab === t.id ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${t.icon}</svg><span>${t.label}</span></button>`).join('');
   $('.tabs-bottom').innerHTML = html;
-  $('.tabs-top').innerHTML = TABS.map((t) => `<button type="button" data-tab="${t.id}" ${S.route.tab === t.id ? 'aria-current="page"' : ''}>${t.label}</button>`).join('');
+  $('.tabs-top').innerHTML = tabs.map((t) => `<button type="button" data-tab="${t.id}" ${S.route.tab === t.id ? 'aria-current="page"' : ''}>${t.label}</button>`).join('');
   $('#meChip').textContent = S.me || 'Who?';
+  $('#commishBtn').toggleAttribute('aria-current', S.route.tab === 'admin');
+  $('#commishBtn').classList.toggle('unlocked', !!S.adminPin);
 }
 document.addEventListener('click', (e) => {
   const tb = e.target.closest('[data-tab]');
   if (tb) go(tb.dataset.tab === 'week' ? '#/week' : `#/${tb.dataset.tab}`);
 });
 $('#meChip').addEventListener('click', () => whoAmI());
+$('#commishBtn').addEventListener('click', () => go(S.route.tab === 'admin' ? '#/week' : '#/admin'));
 
 // ───────────────────────── Score colors ─────────────────────────
 // Green scale under par, yellow at even, red scale over par.
