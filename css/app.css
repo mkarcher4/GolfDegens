@@ -253,3 +253,8 @@ button, a, input, select, textarea, label, [data-week], .tabs-bottom, .tabs-top 
 @media (pointer: coarse) {
   input, select, textarea, .search input, .pick-input, .field input, .field select, .field textarea { font-size: 16px; }
 }
+
+/* No rubber-band bounce past the top or bottom of the app. */
+html, body { overscroll-behavior: none; }
+/* Scrolling lists inside the page stop at their ends instead of dragging the page along. */
+.players, .scroll, .filters, .order-strip, dialog { overscroll-behavior: contain; }
