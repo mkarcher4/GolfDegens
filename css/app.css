@@ -314,3 +314,10 @@ html.overlay-open, html.overlay-open body { overflow: hidden; }
 .full-overlay .team-table.compact col.c-golfer { width: auto; }
 .full-overlay .team-table.compact td.gcell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .full-overlay .team-table.compact .degen-tag { min-width: 0; padding: 2px 5px; }
+
+/* Expanded grid: Degens as rows, rounds as columns */
+.team-grid th.dg { width: 44px; background: #F6F8FA; vertical-align: middle; }
+.team-grid thead th.dg { background: var(--blue); }
+.team-grid thead th { color: #fff; font-size: 12px; font-weight: 800; }
+.team-grid tbody tr.me td, .team-grid tbody tr.me th.dg { background: #F4F8FF; }
+.team-grid td { vertical-align: middle; padding: 8px 2px; }

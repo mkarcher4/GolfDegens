@@ -406,18 +406,21 @@ function teamTable(td, { compact } = {}) {
   return `<table class="team-table ${compact ? 'compact' : ''}" style="--rounds:${totalRounds}"><colgroup>${cols}</colgroup><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`;
 }
 
-// Upright phone: Degens across, rounds down, so every round fits without sideways scrolling.
+// Upright phone: Degens as rows, rounds as columns; each cell stacks last name over score so
+// every round fits across the screen.
 function teamGrid(td) {
   const { degens, totalRounds, roundLabel, cell, scoreHtml } = td;
-  const head = `<th></th>${degens.map((d) => `<th class="c">${degenTag(d)}</th>`).join('')}`;
-  let rows = '';
-  for (let i = 1; i <= totalRounds; i++) {
-    rows += `<tr><th class="rd">${roundLabel(i, true)}</th>${degens.map((d) => {
+  let head = '<th class="dg"></th>';
+  for (let i = 1; i <= totalRounds; i++) head += `<th class="c">${roundLabel(i, true)}</th>`;
+  const rows = degens.map((d) => {
+    let cells = `<th class="dg">${degenTag(d)}</th>`;
+    for (let i = 1; i <= totalRounds; i++) {
       const c = cell(d, i);
-      if (c.empty) return `<td class="${c.isNext ? 'pick-next' : 'pick-empty'}">${c.isNext ? 'Up' : '—'}</td>`;
-      return `<td class="${d === S.me ? 'me-col' : ''}" title="${esc(c.pk.golfer.name)}"><div class="g-nm golfer ${c.out ? 'cut' : ''} ${c.isCounted ? 'counted' : ''}">${esc(lastName(c.pk.golfer.name))}</div><div class="g-sc">${c.out ? `<span class="score num out-score">${c.pl.status.toUpperCase()}</span>` : scoreHtml(c)}</div></td>`;
-    }).join('')}</tr>`;
-  }
+      if (c.empty) { cells += `<td class="${c.isNext ? 'pick-next' : 'pick-empty'}">${c.isNext ? 'Up' : '—'}</td>`; continue; }
+      cells += `<td title="${esc(c.pk.golfer.name)}"><div class="g-nm golfer ${c.out ? 'cut' : ''} ${c.isCounted ? 'counted' : ''}">${esc(lastName(c.pk.golfer.name))}</div><div class="g-sc">${c.out ? `<span class="score num out-score">${c.pl.status.toUpperCase()}</span>` : scoreHtml(c)}</div></td>`;
+    }
+    return `<tr class="${d === S.me ? 'me' : ''}">${cells}</tr>`;
+  }).join('');
   return `<table class="team-grid"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`;
 }
 
