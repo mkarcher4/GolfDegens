@@ -322,3 +322,26 @@ html.overlay-open, html.overlay-open body { overflow: hidden; }
 .team-grid thead th { color: #fff; font-size: 12px; font-weight: 800; }
 .team-grid tbody tr.me td, .team-grid tbody tr.me th.dg { background: #F4F8FF; }
 .team-grid td { vertical-align: middle; padding: 8px 2px; }
+
+/* Degen Leaderboard: all 6 columns fit a phone screen */
+@media (max-width: 600px) {
+  .lb-table { table-layout: fixed; width: 100%; }
+  .lb-table col.c-pos { width: 38px; }
+  .lb-table col.c-golfer { width: auto; }
+  .lb-table col.c-score { width: 48px; }
+  .lb-table col.c-degen { width: 60px; }
+  .lb-table col.c-today { width: 44px; }
+  .lb-table col.c-thru { width: 52px; }
+  .lb-table th, .lb-table td { padding: 7px 3px; }
+  .lb-table th:first-child, .lb-table td:first-child { padding-left: 8px; }
+  .lb-table td { font-size: 13.5px; }
+  .lb-table td.golfer-cell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lb-table .nm-full { display: none; }
+  .lb-table .nm-short { display: inline; }
+  .lb-table .score { min-width: 0; width: 42px; padding: 3px 0; }
+  .lb-table .undrafted { font-size: 11px; }
+  .lb-table td:nth-child(5), .lb-table td:nth-child(6) { font-size: 12px; }
+  .lb-table td:last-child { white-space: nowrap; overflow: hidden; text-overflow: clip; }
+  .lb-table .moon { width: 13px; height: 13px; margin-left: 3px; }
+  .lb-table .frl-flag { margin-left: 3px; }
+}

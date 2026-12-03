@@ -525,7 +525,7 @@ function renderLeaderboard(ds, lb, own) {
     const degenCell = d ? degenTag(d) : dd ? `${degenTag(dd)} <span class="faint" style="font-size:11px">DFL</span>` : '<span class="undrafted">Undrafted</span>';
     return `<tr class="${d || dd ? 'drafted' : ''} ${out ? 'cut-row' : ''} ${(d || dd) === S.me && S.me ? 'me' : ''}">
       <td class="pos num sticky-col">${esc(p.pos)}</td>
-      <td class="golfer-cell">${esc(p.name)}${moons.has(p.key) ? MOON : ''}${frlKeys.has(p.key) ? '<span class="frl-flag">FRL</span>' : ''}</td>
+      <td class="golfer-cell" title="${esc(p.name)}"><span class="nm-full">${esc(p.name)}</span><span class="nm-short">${esc(shortName(p.name))}</span>${moons.has(p.key) ? MOON : ''}${frlKeys.has(p.key) ? '<span class="frl-flag">FRL</span>' : ''}</td>
       <td class="c">${out ? `<span class="score num out-score">${p.toPar == null ? p.status.toUpperCase() : L.fmtToPar(p.toPar)}</span>` : scoreCell(p.toPar)}</td>
       <td>${degenCell}</td>
       <td class="c num">${esc(p.todayStr)}</td>
@@ -536,6 +536,7 @@ function renderLeaderboard(ds, lb, own) {
     <div class="card-h"><h2>Degen Leaderboard</h2>${(ds.r.order && ds.r.order.length) || ds.picks.length ? `<span class="right faint" style="font-size:12px">${players.length} golfers</span>` : refreshCtl(ds.t.week)}</div>
     <div class="filters">${filters.map(([k, l]) => `<button type="button" data-lbf="${k}" aria-pressed="${S.lbFilter === k}">${esc(l)}</button>`).join('')}</div>
     <div class="scroll"><table class="lb-table">
+      <colgroup><col class="c-pos"><col class="c-golfer"><col class="c-score"><col class="c-degen"><col class="c-today"><col class="c-thru"></colgroup>
       <thead><tr><th class="sticky-col">Pos</th><th>Golfer</th><th class="c">Score</th><th>Degen</th><th class="c">Today</th><th class="c">Thru</th></tr></thead>
       <tbody>${body || '<tr><td colspan="6" class="empty">Nobody here.</td></tr>'}</tbody>
     </table></div>
