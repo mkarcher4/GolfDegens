@@ -230,7 +230,9 @@ function renderWeek() {
 }
 
 function projectedLeader(players) {
-  const alive = players.filter((p) => p.status === 'active' && p.toPar != null);
+  // Only golfers who have played at least one hole. Before the first tee shot ESPN lists the
+  // whole field at "E", which would make everyone "tied for the lead".
+  const alive = players.filter((p) => p.status === 'active' && p.toPar != null && (p.rounds || []).some((r) => r && (r.holes > 0 || r.strokes)));
   if (!alive.length) return [];
   const best = Math.min(...alive.map((p) => p.toPar));
   return alive.filter((p) => p.toPar === best);
@@ -253,7 +255,7 @@ function renderPots(ds, sw, res, players, own, ev) {
     mainCls = d ? 'won' : '';
   } else if (ev && ev.state === 'in') {
     const lead = projectedLeader(players);
-    mainWho = lead.length ? `${lead.length > 1 ? `Tied for the lead (T1, ${L.fmtToPar(lead[0].toPar)})` : `Leader (${L.fmtToPar(lead[0].toPar)})`}: ${fmtNames(lead)}` : 'Live';
+    mainWho = lead.length ? `${lead.length > 1 ? `Tied for the lead (T1, ${L.fmtToPar(lead[0].toPar)})` : `Leader (${L.fmtToPar(lead[0].toPar)})`}: ${fmtNames(lead)}` : 'Waiting for the first tee shot';
   } else if (ds.picks.length) mainWho = ds.complete ? 'Drafted — waiting on Thursday' : 'Draft in progress';
   else if (ds.hasOrder) mainWho = 'Draft order is set';
 
