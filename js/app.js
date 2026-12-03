@@ -492,11 +492,12 @@ function renderFrlCard(ds, sw, res, players, own) {
     const d = own.reg.get(p.key);
     const r0 = p.rounds[0];
     const done = r0.holes >= 18;
-    return `<tr class="${d && d === S.me ? 'me' : ''}"><td class="pos num">${tied(p) ? 'T' : ''}${posOf(p)}</td><td>${esc(p.name)}</td><td>${d ? degenTag(d) : '<span class="undrafted">Undrafted</span>'}</td><td class="c faint num">${done ? (r0.strokes || 'F') : `thru ${r0.holes}`}</td><td class="r">${scoreCell(r0.toPar)}</td></tr>`;
+    return `<tr class="${d && d === S.me ? 'me' : ''}"><td class="pos num">${tied(p) ? 'T' : ''}${posOf(p)}</td><td class="golfer-cell" title="${esc(p.name)}"><span class="nm-full">${esc(p.name)}</span><span class="nm-short">${esc(shortName(p.name))}</span></td><td>${d ? degenTag(d) : '<span class="undrafted">Undrafted</span>'}</td><td class="c faint num">${done ? (r0.strokes || 'F') : `thru ${r0.holes}`}</td><td class="r">${scoreCell(r0.toPar)}</td></tr>`;
   }).join('');
   const label = res.frlFinal ? (res.overridden.frl ? 'Final (set by commissioner)' : 'Final') : 'Round 1 live';
   return `<section class="card"><div class="card-h"><h2>First Round Leader</h2><span class="right faint" style="font-size:12px">${label}</span></div>
-    <table><thead><tr><th>Pos</th><th>Golfer</th><th>Degen</th><th class="c">R1</th><th class="r">To par</th></tr></thead><tbody>${rows}</tbody></table>
+    <table class="frl-table"><colgroup><col class="c-pos"><col class="c-golfer"><col class="c-degen"><col class="c-r1"><col class="c-par"></colgroup>
+      <thead><tr><th>Pos</th><th>Golfer</th><th>Degen</th><th class="c">R1</th><th class="r">To par</th></tr></thead><tbody>${rows}</tbody></table>
     <div class="note">Top 3 and ties after Round 1.</div></section>`;
 }
 
