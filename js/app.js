@@ -186,8 +186,7 @@ function renderWeek() {
   const own = L.ownership(picks);
   const live = ev && ev.state === 'in' && !/complete|suspend|delay/i.test(ev.detail || '');
 
-  const prev = S.tournaments.find((x) => x.week === w - 1);
-  const next = S.tournaments.find((x) => x.week === w + 1);
+  const { prev, next } = L.neighbors(S.tournaments, w);
   const isCurrent = L.currentWeek(S.tournaments, todayISO()) === w;
 
   let html = '';
@@ -199,11 +198,11 @@ function renderWeek() {
       <button class="arrow" type="button" data-week="${prev ? prev.week : ''}" ${prev ? '' : 'disabled'} aria-label="Previous tournament">‹</button>
       <div class="week-title-wrap">
         <div class="week-title">
-          <div class="wk">Week ${t.week}${isCurrent ? ' · This week' : ''}</div>
+          <div class="wk">${t.label ? esc(t.label) : `Week ${t.week}`}${isCurrent ? ' · This week' : ''}</div>
           <h1>${esc(t.name)}</h1>
           <div class="sub">${esc(t.dateLabel)} · ${esc(t.course)}</div>
         </div>
-        <select id="weekSelect" aria-label="Choose tournament">${S.tournaments.map((x) => `<option value="${x.week}" ${x.week === w ? 'selected' : ''}>Wk ${x.week} · ${esc(x.name)}</option>`).join('')}</select>
+        <select id="weekSelect" aria-label="Choose tournament">${S.tournaments.map((x) => `<option value="${x.week}" ${x.week === w ? 'selected' : ''}>${x.label ? esc(x.label) : `Wk ${x.week}`} · ${esc(x.name)}</option>`).join('')}</select>
       </div>
       <button class="arrow" type="button" data-week="${next ? next.week : ''}" ${next ? '' : 'disabled'} aria-label="Next tournament">›</button>
     </div>
@@ -526,7 +525,7 @@ function renderSchedule() {
     const frlD = w.noFrl ? '<span class="faint">No FRL</span>' : w.frlDegens && w.frlDegens.length ? (w.frlDegens[0] === 'Undrafted' ? '<span class="undrafted">Undrafted</span>' : w.frlDegens.map(degenTag).join(' ')) : '';
     const lastName = (n) => esc(String(n).split(' ').slice(-1)[0]);
     return `<tr class="clickable ${t.week === cur ? 'current' : ''}" data-week="${t.week}">
-      <td class="num faint">${t.week}</td>
+      <td class="num faint">${t.label ? '–' : t.week}</td>
       <td class="tname sticky-col">${esc(t.name)}${t.tag ? `<span class="badge ${t.tag}">${t.tag === 'Co-sanctioned' ? 'Co-sanc.' : t.tag}</span>` : ''}</td>
       <td>${esc(t.dateLabel)}</td>
       <td class="c"><span class="tier tier-${t.tier}">${t.tier}</span></td>
@@ -542,7 +541,7 @@ function renderSchedule() {
     </tr>`;
   }).join('');
   return `<section class="card">
-    <div class="card-h"><h2>${S.tournaments[0] ? new Date(S.tournaments[0].start).getUTCFullYear() : ''} PGA Tour Schedule</h2><span class="right faint" style="font-size:12px">Tap a row to open it</span></div>
+    <div class="card-h"><h2>${S.config.season || ''} PGA Tour Schedule</h2><span class="right faint" style="font-size:12px">Tap a row to open it</span></div>
     <div class="scroll"><table class="sched">
       <thead><tr><th>#</th><th class="sticky-col">Tournament</th><th>Date</th><th class="c">Tier</th><th class="loc">Location</th><th class="r">Stakes</th><th class="r">Payout</th><th class="r">FRL Stakes</th><th class="r">FRL Payout</th><th class="c">Winner</th><th class="c">FRL</th><th>Golf Winner</th><th>Golf FRL</th></tr></thead>
       <tbody>${rows}</tbody>
@@ -577,7 +576,7 @@ function renderAdmin() {
   ${S.storage === 'memory' ? '<div class="warn"><b>Database not connected</b> — see README step 3.</div>' : ''}
   <section class="card"><div class="card-h"><h2>Week</h2><span class="right"><button class="btn sm" type="button" id="adminLogout">Lock</button></span></div>
     <div class="card-b form">
-      <div class="field"><label for="adminWeek">Tournament</label><select id="adminWeek">${S.tournaments.map((x) => `<option value="${x.week}" ${x.week === w ? 'selected' : ''}>Wk ${x.week} · ${esc(x.name)} (${esc(x.dateLabel)})</option>`).join('')}</select></div>
+      <div class="field"><label for="adminWeek">Tournament</label><select id="adminWeek">${S.tournaments.map((x) => `<option value="${x.week}" ${x.week === w ? 'selected' : ''}>${x.label ? esc(x.label) : `Wk ${x.week}`} · ${esc(x.name)} (${esc(x.dateLabel)})</option>`).join('')}</select></div>
       <div class="field"><label>Draft order (1st → 6th)</label>
         <div class="order-picker">${degens.map((_, i) => `<select data-order="${i}" aria-label="Pick ${i + 1}"><option value="">${i + 1}</option>${degens.map((d) => `<option ${order[i] === d ? 'selected' : ''}>${d}</option>`).join('')}</select>`).join('')}</div>
       </div>
@@ -662,7 +661,7 @@ function renderAdmin() {
   <section class="card"><div class="card-h"><h2>Schedule</h2></div>
     <div class="card-b form">
       <div class="help">Upload a new pga_tour_schedule.json (same format) for a new season.</div>
-      <div class="row"><div class="field"><label for="schedYear">Season year</label><input id="schedYear" type="number" value="${S.tournaments[0] ? new Date(S.tournaments[0].start).getUTCFullYear() : 2027}"></div><input type="file" id="schedFile" accept=".json,application/json"></div>
+      <div class="row"><div class="field"><label for="schedYear">Season year</label><input id="schedYear" type="number" value="${S.config.season || 2027}"></div><input type="file" id="schedFile" accept=".json,application/json"></div>
     </div>
   </section>`;
 }

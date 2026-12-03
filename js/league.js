@@ -36,16 +36,22 @@ export function cleanTournamentName(name) {
 export function formatFor(t, roundsOverride) {
   const isTourChamp = /\btour championship\b/i.test(t.name);
   if (isTourChamp) return { rounds: roundsOverride || 4, dfl: true, mmgwCount: roundsOverride || 4, label: '4 rounds + DFL' };
-  const rounds = roundsOverride || (Number(t.tier) === 1 ? 8 : 6);
-  return { rounds, dfl: false, mmgwCount: rounds >= 8 ? 5 : 4, label: `${rounds} rounds` };
+  const rounds = roundsOverride || Number(t.rounds) || (Number(t.tier) === 1 ? 8 : 6);
+  // Best 4 (best 5 in 8-round drafts), or every golfer when the draft is shorter than that.
+  return { rounds, dfl: false, mmgwCount: Math.min(rounds >= 8 ? 5 : 4, rounds), label: `${rounds} rounds` };
 }
 
+// Rows may carry optional extras: "week" (a fixed id, so adding an event never renumbers
+// the others), "year" (an event outside the season year), "rounds" (draft length) and
+// "label" (shown instead of "Week N"). Tournaments come back sorted by date.
 export function parseSchedule(rows, year) {
   return rows.map((r, i) => {
     const mark = (String(r.tournament).match(/([+#^])\s*$/) || [])[1] || null;
-    const { start, end } = parseDateRange(r.date, year);
+    const { start, end } = parseDateRange(r.date, Number(r.year) || year);
     const t = {
-      week: i + 1,
+      week: Number(r.week) || i + 1,
+      label: r.label || null,
+      rounds: r.rounds ? Number(r.rounds) : null,
       name: cleanTournamentName(r.tournament),
       tag: mark ? MARKS[mark] : null,
       dateLabel: r.date,
@@ -59,7 +65,13 @@ export function parseSchedule(rows, year) {
     };
     t.format = formatFor(t);
     return t;
-  });
+  }).sort((a, b) => String(a.start).localeCompare(String(b.start)));
+}
+
+// Previous / next tournament by date (week ids aren't always consecutive).
+export function neighbors(tournaments, week) {
+  const i = tournaments.findIndex((t) => t.week === week);
+  return { prev: tournaments[i - 1] || null, next: tournaments[i + 1] || null };
 }
 
 // Week to open by default: the one containing today; otherwise the next one; after the season, the last.

@@ -8,8 +8,9 @@ const schedule = L.parseSchedule(scheduleRows, 2027);
 const cfg = L.DEFAULT_CONFIG;
 
 test('schedule parses dates, tiers, formats', () => {
-  assert.equal(schedule.length, 32);
-  assert.deepEqual([schedule[0].start, schedule[0].end], ['2027-01-18', '2027-01-24']);
+  assert.equal(schedule.length, 33);
+  const amex = schedule.find((t) => t.week === 1);
+  assert.deepEqual([amex.start, amex.end], ['2027-01-18', '2027-01-24']);
   const masters = schedule.find((t) => t.name === 'Masters Tournament');
   assert.equal(masters.tag, 'Major');
   assert.equal(masters.format.rounds, 8);
@@ -27,7 +28,7 @@ test('schedule parses dates, tiers, formats', () => {
 });
 
 test('current week selection', () => {
-  assert.equal(L.currentWeek(schedule, '2026-11-19'), 1);
+  assert.equal(L.currentWeek(schedule, '2026-11-19'), 33); // Hero is next up
   assert.equal(L.currentWeek(schedule, '2027-02-10'), 4);
   assert.equal(L.currentWeek(schedule, '2027-12-01'), 32);
 });
@@ -98,7 +99,8 @@ test('MMGW best 4 of 6, CUT when fewer than 4 alive', () => {
 
 test('season money: wins, undrafted winner, FRL rollover and split, DFL', () => {
   const degens = cfg.degens;
-  const t = [schedule[5], schedule[3], schedule[4]].map((x, i) => ({ ...x, week: i + 1 })).concat(schedule.find((x) => x.name === 'TOUR Championship'));
+  const wk = (n) => schedule.find((x) => x.week === n);
+  const t = [wk(6), wk(4), wk(5)].map((x, i) => ({ ...x, week: i + 1 })).concat(schedule.find((x) => x.name === 'TOUR Championship'));
   const mkPicks = (pairs) => pairs.map(([degen, name], i) => ({ pick: i + 1, degen, golfer: { name } }));
   const records = {
     // Week 1 (tier 3, $15): MK drafted winner A; FRL leader undrafted -> rolls to $6
@@ -155,7 +157,7 @@ test('FRL compares to par, not strokes (two-course events)', () => {
 });
 
 test('multi-course weeks have no FRL and carry the pot unchanged', () => {
-  const amex = schedule[0], sentry = schedule[1], pebble = schedule[2], phx = schedule[3];
+  const [amex, sentry, pebble, phx] = [1, 2, 3, 4].map((n) => schedule.find((x) => x.week === n));
   assert.ok(amex.multiCourse && sentry.multiCourse && pebble.multiCourse);
   assert.ok(!phx.multiCourse);
   assert.ok(!schedule.find((t) => t.name === 'U.S. Open').multiCourse);
@@ -233,4 +235,19 @@ test('end of a day is not the end of the tournament', () => {
   const fin = L.normalizeEspnEvent(withStatus({ period: 4, type: { name: 'STATUS_FINAL', state: 'post', completed: true, shortDetail: 'Final' } }));
   assert.equal(fin.state, 'post');
   assert.ok(L.computeResults(fin, {}).final);
+});
+
+test('Hero World Challenge bonus event: 2026, fixed id, 2-round draft, first by date', () => {
+  const hero = schedule.find((t) => t.name === 'Hero World Challenge');
+  assert.deepEqual([hero.week, hero.start, hero.end, hero.label], [33, '2026-11-30', '2026-12-06', '2026 Bonus']);
+  assert.deepEqual([hero.format.rounds, hero.format.mmgwCount, hero.format.dfl, hero.multiCourse], [2, 2, false, false]);
+  assert.equal(schedule[0].week, 33);               // sorted ahead of the 2027 season
+  assert.equal(schedule[1].name, 'The American Express');
+  assert.equal(schedule[1].week, 1);                // existing ids unchanged
+  assert.equal(L.currentWeek(schedule, '2026-12-03'), 33);
+  assert.equal(L.currentWeek(schedule, '2026-12-08'), 1);
+  assert.deepEqual([L.neighbors(schedule, 33).next.week, L.neighbors(schedule, 1).prev.week], [1, 33]);
+  assert.equal(L.snakeSequence(['MK', 'CC', 'GW', 'JR', 'JS', 'MM'], hero.format).length, 12);
+  const s = L.computeSeason(schedule, {}, cfg);
+  assert.equal(s.weeks[0].week, 33);
 });

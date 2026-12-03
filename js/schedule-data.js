@@ -32,5 +32,6 @@ export default [
   { "date": "Aug. 2-8", "tournament": "GO by Raymond James", "course": "Sedgefield Country Club", "location": "Greensboro, North Carolina", "tiers": 3 },
   { "date": "Aug. 9-15", "tournament": "FedEx St. Jude Championship", "course": "TPC Southwind", "location": "Memphis, Tennessee", "tiers": 2 },
   { "date": "Aug. 16-22", "tournament": "BMW Championship", "course": "Liberty National Golf Club", "location": "Jersey City, New Jersey", "tiers": 2 },
-  { "date": "Aug. 23-29", "tournament": "TOUR Championship", "course": "East Lake Golf Club", "location": "Atlanta, Georgia", "tiers": 1 }
+  { "date": "Aug. 23-29", "tournament": "TOUR Championship", "course": "East Lake Golf Club", "location": "Atlanta, Georgia", "tiers": 1 },
+  { "date": "Nov. 30-Dec. 6", "tournament": "Hero World Challenge", "course": "Albany Golf Club", "location": "New Providence, Bahamas", "tiers": 3, "year": 2026, "week": 33, "rounds": 2, "label": "2026 Bonus" }
 ];
