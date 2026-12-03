@@ -23,7 +23,8 @@ html, body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.4
 /* Full-height column: header, page, bottom bar. Short pages still reach the bottom of the screen,
    so the tab bar never floats above a gap (an iPhone home-screen quirk with fixed bars). */
 html { height: 100%; background: var(--bg); }
-body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+/* 100% of the real screen area (vh/dvh are miscalculated by iOS in this home-screen mode). */
+body { min-height: 100%; display: flex; flex-direction: column; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 a { color: var(--blue); }
