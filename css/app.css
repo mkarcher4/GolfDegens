@@ -243,3 +243,10 @@ dialog::backdrop { background: rgba(10,31,60,.55); }
 .ms-list { display: grid; gap: 8px; }
 .ms-row { display: flex; align-items: center; gap: 8px; }
 .ms-row .moon { width: 22px; height: 22px; margin: 0; }
+
+/* No double-tap zoom (pinch-to-zoom still works). */
+html, body, button, a, input, select, textarea, label, [data-week], .tabs-bottom, .tabs-top { touch-action: manipulation; }
+/* iPhone zooms into any text box under 16px when you tap it — keep them at 16px on touch screens. */
+@media (pointer: coarse) {
+  input, select, textarea, .search input, .pick-input, .field input, .field select, .field textarea { font-size: 16px; }
+}
