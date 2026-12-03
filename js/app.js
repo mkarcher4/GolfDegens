@@ -914,6 +914,11 @@ function whoAmI() {
   m.showModal();
 }
 
+// ───────────────────────── No zoom ─────────────────────────
+// iPhone Safari ignores "user-scalable=no", so block its pinch gesture events directly.
+for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', (e) => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+
 // ───────────────────────── Boot ─────────────────────────
 (async function boot() {
   $('#view').innerHTML = '<div class="empty">Loading…</div>';

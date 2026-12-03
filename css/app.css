@@ -20,7 +20,10 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.4 var(--font); -webkit-text-size-adjust: 100%; }
-body { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
+/* Full-height column: header, page, bottom bar. Short pages still reach the bottom of the screen,
+   so the tab bar never floats above a gap (an iPhone home-screen quirk with fixed bars). */
+html { height: 100%; background: var(--bg); }
+body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 a { color: var(--blue); }
@@ -48,7 +51,7 @@ a { color: var(--blue); }
 
 /* ── Bottom tab bar (phone) ── */
 .tabs-bottom {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+  position: sticky; bottom: 0; z-index: 20; margin-top: auto; flex: none;
   display: flex; background: #fff; border-top: 1px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom);
 }
@@ -61,14 +64,13 @@ a { color: var(--blue); }
 .tabs-bottom button[aria-current="page"] { color: var(--navy); }
 
 @media (min-width: 900px) {
-  body { padding-bottom: 0; }
   .tabs-bottom { display: none; }
   .tabs-top { display: flex; gap: 4px; margin-left: 24px; }
   .tabs-top button { border: 0; background: none; color: rgba(255,255,255,.75); padding: 8px 14px; border-radius: 8px; font-weight: 600; }
   .tabs-top button[aria-current="page"] { background: rgba(255,255,255,.14); color: #fff; }
 }
 
-main { max-width: 1180px; margin: 0 auto; padding: 14px 12px 28px; outline: none; }
+main { flex: 1 0 auto; width: 100%; max-width: 1180px; margin: 0 auto; padding: 14px 12px 28px; outline: none; }
 
 /* ── Cards & sections ── */
 .card { background: var(--card); border-radius: var(--radius); box-shadow: 0 1px 2px rgba(16,24,40,.06), 0 0 0 1px rgba(16,24,40,.04); margin-bottom: 14px; overflow: hidden; }
@@ -244,8 +246,9 @@ dialog::backdrop { background: rgba(10,31,60,.55); }
 .ms-row { display: flex; align-items: center; gap: 8px; }
 .ms-row .moon { width: 22px; height: 22px; margin: 0; }
 
-/* No double-tap zoom (pinch-to-zoom still works). */
-html, body, button, a, input, select, textarea, label, [data-week], .tabs-bottom, .tabs-top { touch-action: manipulation; }
+/* No zooming: no double-tap zoom and no pinch (scrolling still works both ways). */
+html, body { touch-action: pan-x pan-y; }
+button, a, input, select, textarea, label, [data-week], .tabs-bottom, .tabs-top { touch-action: manipulation; }
 /* iPhone zooms into any text box under 16px when you tap it — keep them at 16px on touch screens. */
 @media (pointer: coarse) {
   input, select, textarea, .search input, .pick-input, .field input, .field select, .field textarea { font-size: 16px; }
