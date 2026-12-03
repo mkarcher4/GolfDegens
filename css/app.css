@@ -314,3 +314,15 @@ html.overlay-open, html.overlay-open body { overflow: hidden; }
 .full-overlay .team-table.compact col.c-golfer { width: auto; }
 .full-overlay .team-table.compact td.gcell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .full-overlay .team-table.compact .degen-tag { min-width: 0; padding: 2px 5px; }
+
+/* Custom horizontal scroll bar for Tournament Scoring */
+.hscroll { display: flex; align-items: center; gap: 8px; padding: 8px 14px 10px; border-top: 1px solid var(--line); }
+.hscroll .hs-lbl { font-size: 11px; font-weight: 800; color: var(--ink-3); flex: none; }
+.hscroll input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; height: 22px; margin: 0; background: transparent; touch-action: pan-x; cursor: pointer; --thumb: 30%; }
+.hscroll input[type=range]:focus { outline: none; }
+.hscroll input[type=range]::-webkit-slider-runnable-track { height: 8px; border-radius: 999px; background: #E3E7EE; }
+.hscroll input[type=range]::-moz-range-track { height: 8px; border-radius: 999px; background: #E3E7EE; }
+.hscroll input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; height: 8px; width: var(--thumb); min-width: 44px; border-radius: 999px; background: var(--navy); border: 0; box-shadow: 0 0 0 7px transparent; }
+.hscroll input[type=range]::-moz-range-thumb { height: 8px; width: var(--thumb); min-width: 44px; border-radius: 999px; background: var(--navy); border: 0; }
+/* The custom bar replaces the native one so there is only one scroll bar */
+#teamScroll::-webkit-scrollbar { height: 0; }
