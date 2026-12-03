@@ -483,15 +483,21 @@ function renderFrlCard(ds, sw, res, players, own) {
       <div class="muted">$${sw.frlStake ?? S.config.frlBase} per Degen to whoever drafts the <b>solo</b> leader after Round 1. A tie between drafted golfers splits the pot; if any tied leader is Undrafted, nobody wins and it rolls over +$${S.config.frlStep}.</div>
     </div></section>`;
   }
-  const sorted = [...r1].sort((a, b) => a.rounds[0].toPar - b.rounds[0].toPar || (b.rounds[0].holes - a.rounds[0].holes)).slice(0, 8);
+  // Only golfers at 3rd place or better after round 1 (ties at 3rd included).
+  const r1Score = (p) => p.rounds[0].toPar;
+  const posOf = (p) => r1.filter((q) => r1Score(q) < r1Score(p)).length + 1;
+  const tied = (p) => r1.filter((q) => r1Score(q) === r1Score(p)).length > 1;
+  const sorted = r1.filter((p) => posOf(p) <= 3).sort((a, b) => r1Score(a) - r1Score(b) || (b.rounds[0].holes - a.rounds[0].holes) || a.order - b.order);
   const rows = sorted.map((p) => {
     const d = own.reg.get(p.key);
     const r0 = p.rounds[0];
-    return `<tr class="${d && d === S.me ? 'me' : ''}"><td>${esc(p.name)}</td><td>${d ? degenTag(d) : '<span class="undrafted">Undrafted</span>'}</td><td class="c faint num">${r0.holes >= 18 || r0.strokes ? (r0.strokes || 'F') : r0.holes}</td><td class="r">${scoreCell(r0.toPar)}</td></tr>`;
+    const done = r0.holes >= 18;
+    return `<tr class="${d && d === S.me ? 'me' : ''}"><td class="pos num">${tied(p) ? 'T' : ''}${posOf(p)}</td><td>${esc(p.name)}</td><td>${d ? degenTag(d) : '<span class="undrafted">Undrafted</span>'}</td><td class="c faint num">${done ? (r0.strokes || 'F') : `thru ${r0.holes}`}</td><td class="r">${scoreCell(r0.toPar)}</td></tr>`;
   }).join('');
   const label = res.frlFinal ? (res.overridden.frl ? 'Final (set by commissioner)' : 'Final') : 'Round 1 live';
   return `<section class="card"><div class="card-h"><h2>First Round Leader</h2><span class="right faint" style="font-size:12px">${label}</span></div>
-    <table><thead><tr><th>Golfer</th><th>Degen</th><th class="c">R1</th><th class="r">To par</th></tr></thead><tbody>${rows}</tbody></table></section>`;
+    <table><thead><tr><th>Pos</th><th>Golfer</th><th>Degen</th><th class="c">R1</th><th class="r">To par</th></tr></thead><tbody>${rows}</tbody></table>
+    <div class="note">Top 3 and ties after Round 1.</div></section>`;
 }
 
 // ── Degen leaderboard ──
