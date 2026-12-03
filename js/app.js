@@ -140,7 +140,7 @@ function parseRoute() {
   S.route = { tab, week };
 }
 const go = (hash) => { if (location.hash === hash) render(); else location.hash = hash; };
-window.addEventListener('hashchange', () => { parseRoute(); S.armed = null; S.teamsExpanded = false; S.card = null; S.skipDirty = true; render(); window.scrollTo(0, 0); });
+window.addEventListener('hashchange', () => { parseRoute(); S.armed = null; S.lbHoldH = 0; S.teamsExpanded = false; S.card = null; S.skipDirty = true; render(); window.scrollTo(0, 0); });
 
 function renderTabs() {
   const html = TABS.map((t) => `<button type="button" data-tab="${t.id}" ${S.route.tab === t.id ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${t.icon}</svg><span>${t.label}</span></button>`).join('');
@@ -575,17 +575,10 @@ function renderFrlCard(ds, sw, res, players, own) {
 }
 
 // ── Degen leaderboard ──
-function renderLeaderboard(ds, lb, own) {
+// Leaderboard rows only — typing in the search box refreshes just these, so the page doesn't jump.
+function lbRowsHtml(ds, lb, own) {
   const players = (lb && lb.players) || [];
-  if (!lb) return `<section class="card"><div class="card-h"><h2>Degen Leaderboard</h2></div><div class="empty">Loading ESPN leaderboard…</div></section>`;
-  if (!players.length || !lb.event || lb.event.state === 'pre') {
-    const msg = lb.error ? `Couldn't reach the leaderboard: ${esc(lb.error)}` : lb.available === false ? 'ESPN doesn\'t have this tournament yet.' : 'Scores start when the first round tees off.';
-    return `<section class="card"><div class="card-h"><h2>Degen Leaderboard</h2></div><div class="empty">${msg}</div></section>`;
-  }
-  const degens = S.config.degens;
   const moons = moonKeys(ds.t.week);
-  const filters = [['all', 'All'], ['drafted', 'Drafted'], ...(moons.size ? [['moon', 'Moonshots']] : []), ...degens.map((d) => [d, d])];
-  if (S.lbFilter === 'moon' && !moons.size) S.lbFilter = 'all';
   const swk = season().weeks.find((x) => x.week === ds.t.week) || {};
   const frlKeys = new Set((!swk.noFrl && L.effectiveResults(ds.r).frlFinal ? L.effectiveResults(ds.r).frlLeaders : []).map((p) => p.key));
   let rows = players;
@@ -609,14 +602,28 @@ function renderLeaderboard(ds, lb, own) {
       <td class="c num faint">${esc(p.thru)}</td>
     </tr>`;
   }).join('');
-  return `<section class="card">
+  return body || `<tr><td colspan="6" class="empty">${q ? `No golfer matches "${esc(S.lbSearch)}".` : 'Nobody here.'}</td></tr>`;
+}
+
+function renderLeaderboard(ds, lb, own) {
+  const players = (lb && lb.players) || [];
+  if (!lb) return `<section class="card"><div class="card-h"><h2>Degen Leaderboard</h2></div><div class="empty">Loading ESPN leaderboard…</div></section>`;
+  if (!players.length || !lb.event || lb.event.state === 'pre') {
+    const msg = lb.error ? `Couldn't reach the leaderboard: ${esc(lb.error)}` : lb.available === false ? 'ESPN doesn\'t have this tournament yet.' : 'Scores start when the first round tees off.';
+    return `<section class="card"><div class="card-h"><h2>Degen Leaderboard</h2></div><div class="empty">${msg}</div></section>`;
+  }
+  const degens = S.config.degens;
+  const moons = moonKeys(ds.t.week);
+  const filters = [['all', 'All'], ['drafted', 'Drafted'], ...(moons.size ? [['moon', 'Moonshots']] : []), ...degens.map((d) => [d, d])];
+  if (S.lbFilter === 'moon' && !moons.size) S.lbFilter = 'all';
+  return `<section class="card" id="lbCard" style="${S.lbHoldH ? `min-height:${S.lbHoldH}px` : ''}">
     <div class="card-h"><h2>Degen Leaderboard</h2>${(ds.r.order && ds.r.order.length) || ds.picks.length ? `<span class="right faint" style="font-size:12px">${players.length} golfers</span>` : refreshCtl(ds.t.week)}</div>
     <div class="filters">${filters.map(([k, l]) => `<button type="button" data-lbf="${k}" aria-pressed="${S.lbFilter === k}">${esc(l)}</button>`).join('')}</div>
     <div class="search lb-search"><input id="lbSearch" type="search" placeholder="Search golfers" value="${esc(S.lbSearch || '')}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Search golfers"></div>
     <div class="scroll"><table class="lb-table">
       <colgroup><col class="c-pos"><col class="c-golfer"><col class="c-score"><col class="c-degen"><col class="c-today"><col class="c-thru"></colgroup>
       <thead><tr><th class="sticky-col">Pos</th><th>Golfer</th><th class="c">Score</th><th>Degen</th><th class="c">Today</th><th class="c">Thru</th></tr></thead>
-      <tbody>${body || `<tr><td colspan="6" class="empty">${q ? `No golfer matches "${esc(S.lbSearch)}".` : 'Nobody here.'}</td></tr>`}</tbody>
+      <tbody id="lbRows">${lbRowsHtml(ds, lb, own)}</tbody>
     </table></div>
   </section>`;
 }
@@ -860,6 +867,7 @@ function render() {
   const focusId = document.activeElement && document.activeElement.id;
   const caret = focusId === 'draftSearch' || focusId === 'lbSearch' ? document.activeElement.selectionStart : null;
   const scrollPlayers = $('.players') ? $('.players').scrollTop : 0;
+  const pageY = window.scrollY;
   S._season = null;
   // Keep anything typed but not yet saved (e.g. a pick edit) across background refreshes.
   const dirty = S.skipDirty ? [] : [...view.querySelectorAll('input[id], textarea[id], select[id]')]
@@ -873,8 +881,9 @@ function render() {
     if (!el || id === 'draftSearch' || id === 'lbSearch') continue;
     if (el.type === 'checkbox') el.checked = v; else el.value = v;
   }
-  if (focusId && $(`#${focusId}`)) { const el = $(`#${focusId}`); el.focus(); if (caret != null) el.setSelectionRange(caret, caret); }
+  if (focusId && $(`#${focusId}`)) { const el = $(`#${focusId}`); el.focus({ preventScroll: true }); if (caret != null) el.setSelectionRange(caret, caret); }
   if ($('.players')) $('.players').scrollTop = scrollPlayers;
+  if (Math.abs(window.scrollY - pageY) > 1) window.scrollTo(0, pageY); // background refreshes never move the page
   schedulePoll();
 }
 
@@ -992,7 +1001,17 @@ document.addEventListener('input', (e) => {
     S.msDraft[S.adminWeek] = [...document.querySelectorAll('[data-ms]')].map((i) => i.value);
   }
   if (e.target.id === 'draftSearch') { S.draftSearch = e.target.value; render(); }
-  if (e.target.id === 'lbSearch') { S.lbSearch = e.target.value; render(); }
+  if (e.target.id === 'lbSearch') {
+    // Hold the leaderboard at its full height while searching so the page never jumps up,
+    // and redraw only the rows (not the whole page) on each letter.
+    const card = $('#lbCard');
+    if (e.target.value && !S.lbHoldH && card) S.lbHoldH = card.offsetHeight;
+    if (!e.target.value) S.lbHoldH = 0;
+    S.lbSearch = e.target.value;
+    const w = S.route.week, ds = draftState(w), tb = $('#lbRows');
+    if (card) card.style.minHeight = S.lbHoldH ? `${S.lbHoldH}px` : '';
+    if (tb) tb.innerHTML = lbRowsHtml(ds, lbFor(w), L.ownership(ds.picks)); else render();
+  }
 });
 document.addEventListener('change', async (e) => {
   const el = e.target;
