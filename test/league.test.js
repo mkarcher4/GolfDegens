@@ -293,3 +293,20 @@ test('scorecards: par from ESPN score-to-par, field fallback, symbols, totals', 
   assert.deepEqual(fb.holes.map((h) => h.par), PARS);
   assert.deepEqual(fb.holes.slice(0, 4).map((h) => h.type), ['eagle', 'birdie', 'bogey', 'double']);
 });
+
+test('FRL is decided only when every golfer has finished round 1', () => {
+  const holes = (n) => Array.from({ length: n }, (_, i) => ({ period: i + 1, value: 4 }));
+  const g = (id, name, n, rel, extra = {}) => ({ id, sortOrder: Number(id), athlete: { id, displayName: name }, score: L.fmtToPar(rel),
+    linescores: [{ period: 1, value: n === 18 ? 72 + rel : 4 * n, displayValue: L.fmtToPar(rel), linescores: holes(n) }], ...extra });
+  const ev = (players, period) => ({ id: '1', name: 'X', competitions: [{ status: { period, type: { state: 'in' } }, competitors: players }] });
+  // Friday morning: ESPN says round 2, but one golfer is still finishing round 1 (suspended play)
+  const late = L.computeResults(L.normalizeEspnEvent(ev([g('1', 'Leader', 18, -7), g('2', 'Chaser', 18, -5), g('3', 'Late', 16, -6)], 2)), {});
+  assert.equal(late.frlFinal, false);
+  assert.deepEqual(late.frlLeaders, []);
+  // Everyone in (a withdrawal doesn't hold it up)
+  const done = L.computeResults(L.normalizeEspnEvent(ev([g('1', 'Leader', 18, -7), g('2', 'Chaser', 18, -5), g('3', 'Late', 18, -6), g('4', 'Gone', 9, 2, { status: { type: { name: 'STATUS_WITHDRAWN' } } })], 2)), {});
+  assert.equal(done.frlFinal, true);
+  assert.deepEqual(done.frlLeaders.map((p) => p.name), ['Leader']);
+  // Same day, before anyone has teed off: not decided
+  assert.equal(L.computeResults(L.normalizeEspnEvent(ev([g('1', 'A', 0, 0), g('2', 'B', 0, 0)], 1)), {}).frlFinal, false);
+});

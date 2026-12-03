@@ -392,7 +392,11 @@ export function computeResults(lb, fmt) {
   // First round: leaders among those who finished R1.
   const r1 = players.filter((p) => p.rounds[0].toPar != null && p.rounds[0].holes >= 18);
   const r1Live = players.filter((p) => p.rounds[0].toPar != null);
-  const r1Done = lb.state === 'post' || lb.period >= 2;
+  // The FRL is decided only once EVERY golfer has finished round 1 (withdrawals aside) — not just
+  // when ESPN moves to round 2, since a suspended or late first round can finish on Friday.
+  const r1AllIn = players.some((p) => p.rounds[0].started)
+    && players.every((p) => p.status === 'wd' || p.status === 'dq' || p.rounds[0].holes >= 18);
+  const r1Done = lb.state === 'post' || lb.period >= 3 || r1AllIn;
   const pool = r1Done ? r1 : r1Live;
   if (pool.length) {
     // Always compare to par, never strokes: multi-course events (RSM, AmEx, Pebble) have different pars.

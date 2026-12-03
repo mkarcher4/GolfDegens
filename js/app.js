@@ -175,6 +175,7 @@ function scoreStyle(n) {
 }
 const scoreCell = (n, extra = '') => `<span class="score num" style="${scoreStyle(n)}">${n == null ? '–' : L.fmtToPar(n)}${extra}</span>`;
 const MOON = '<svg class="moon" viewBox="0 0 24 24" aria-label="Moonshot" role="img"><title>Moonshot</title><path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.6 8.6 0 1 0 11.1 11.1z" fill="#F5C451" stroke="#B8860B" stroke-width="1.3" stroke-linejoin="round"/><circle cx="9.5" cy="13" r="1.2" fill="#D9A520"/><circle cx="13.5" cy="17" r="0.9" fill="#D9A520"/></svg>';
+const FRL_BADGE = '<span class="frl-badge" title="First Round Leader">FRL</span>';
 const moonKeys = (w) => new Set((rec(w).moonshots || []).map(L.nameKey));
 const degenTag = (d) => `<span class="degen-tag${d === S.me ? ' me' : ''}">${esc(d)}</span>`;
 
@@ -566,11 +567,12 @@ function renderFrlCard(ds, sw, res, players, own) {
   const posOf = (p) => r1.filter((q) => r1Score(q) < r1Score(p)).length + 1;
   const tied = (p) => r1.filter((q) => r1Score(q) === r1Score(p)).length > 1;
   const sorted = r1.filter((p) => posOf(p) <= 3).sort((a, b) => r1Score(a) - r1Score(b) || (b.rounds[0].holes - a.rounds[0].holes) || a.order - b.order);
+  const winners = new Set(res.frlFinal ? res.frlLeaders.map((x) => x.key) : []);
   const rows = sorted.map((p) => {
     const d = own.reg.get(p.key);
     const r0 = p.rounds[0];
     const done = r0.holes >= 18;
-    return `<tr class="tappable ${d && d === S.me ? 'me' : ''}" data-card="${esc(p.name)}" data-round="1"><td class="pos num">${tied(p) ? 'T' : ''}${posOf(p)}</td><td class="golfer-cell" title="${esc(p.name)}"><span class="nm-full">${esc(p.name)}</span><span class="nm-short">${esc(shortName(p.name))}</span></td><td class="c">${scoreCell(r0.toPar)}</td><td>${d ? degenTag(d) : '<span class="undrafted">Undrafted</span>'}</td><td class="c faint num">${done ? 'F' : r0.holes}</td></tr>`;
+    return `<tr class="tappable ${d && d === S.me ? 'me' : ''}" data-card="${esc(p.name)}" data-round="1"><td class="pos num">${tied(p) ? 'T' : ''}${posOf(p)}</td><td class="golfer-cell" title="${esc(p.name)}"><span class="nm-full">${esc(p.name)}</span><span class="nm-short">${esc(shortName(p.name))}</span>${winners.has(p.key) ? FRL_BADGE : ''}</td><td class="c">${scoreCell(r0.toPar)}</td><td>${d ? degenTag(d) : '<span class="undrafted">Undrafted</span>'}</td><td class="c faint num">${done ? 'F' : r0.holes}</td></tr>`;
   }).join('');
   const label = res.frlFinal ? (res.overridden.frl ? 'Final (set by commissioner)' : 'Final') : 'Round 1 live';
   return `<section class="card"><div class="card-h"><h2>First Round Leader</h2><span class="right faint" style="font-size:12px">${label}</span></div>
@@ -600,7 +602,7 @@ function lbRowsHtml(ds, lb, own) {
     const degenCell = d ? degenTag(d) : dd ? `${degenTag(dd)} <span class="faint" style="font-size:11px">DFL</span>` : '<span class="undrafted">Undrafted</span>';
     return `<tr class="tappable ${d || dd ? 'drafted' : ''} ${out ? 'cut-row' : ''} ${(d || dd) === S.me && S.me ? 'me' : ''}" data-card="${esc(p.name)}">
       <td class="pos num sticky-col">${esc(p.pos)}</td>
-      <td class="golfer-cell" title="${esc(p.name)}"><span class="nm-full">${esc(p.name)}</span><span class="nm-short">${esc(shortName(p.name))}</span>${moons.has(p.key) ? MOON : ''}${frlKeys.has(p.key) ? '<span class="frl-flag">FRL</span>' : ''}</td>
+      <td class="golfer-cell" title="${esc(p.name)}"><span class="nm-full">${esc(p.name)}</span><span class="nm-short">${esc(shortName(p.name))}</span>${moons.has(p.key) ? MOON : ''}${frlKeys.has(p.key) ? FRL_BADGE : ''}</td>
       <td class="c">${out ? `<span class="score num out-score">${p.toPar == null ? p.status.toUpperCase() : L.fmtToPar(p.toPar)}</span>` : scoreCell(p.toPar)}</td>
       <td>${degenCell}</td>
       <td class="c num">${esc(p.todayStr)}</td>
