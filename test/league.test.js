@@ -251,3 +251,19 @@ test('Hero World Challenge bonus event: 2026, fixed id, 2-round draft, first by 
   const s = L.computeSeason(schedule, {}, cfg);
   assert.equal(s.weeks[0].week, 33);
 });
+
+test('positions only count golfers who have started (early starters are T1, not T19)', () => {
+  const comp = (i, extra) => ({ id: String(i), sortOrder: i, athlete: { id: String(i), displayName: `Golfer ${i}` }, score: 'E', linescores: [{ period: 1, value: 0, displayValue: '-', linescores: [] }], ...extra });
+  const started = (i) => comp(i, { score: '+1', linescores: [{ period: 1, value: 5, displayValue: '+1', linescores: [{ period: 1, value: 5 }] }] });
+  const ev = { id: '1', name: 'Hero World Challenge', competitions: [{ status: { period: 1, type: { state: 'in' } }, competitors: [comp(1), comp(2), started(19), started(20), ...Array.from({ length: 16 }, (_, k) => comp(k + 3))] }] };
+  const lb = L.normalizeEspnEvent(ev);
+  const by = Object.fromEntries(lb.players.map((p) => [p.name, p]));
+  assert.equal(by['Golfer 19'].pos, 'T1');
+  assert.equal(by['Golfer 20'].pos, 'T1');
+  assert.equal(by['Golfer 1'].pos, '–');
+  assert.equal(by['Golfer 1'].toPar, null);
+  assert.deepEqual(lb.players.slice(0, 2).map((p) => p.name), ['Golfer 19', 'Golfer 20']); // on course listed first
+  // nobody started: no positions, no leaders
+  const pre = L.normalizeEspnEvent({ ...ev, competitions: [{ ...ev.competitions[0], competitors: Array.from({ length: 5 }, (_, k) => comp(k + 1)) }] });
+  assert.ok(pre.players.every((p) => p.pos === '–' && p.toPar == null));
+});

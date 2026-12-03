@@ -210,7 +210,8 @@ function statusFlag(c) {
 }
 
 const STATUS_RANK = { active: 0, cut: 1, wd: 2, dq: 3 };
-const byStatusThenOrder = (a, b) => (STATUS_RANK[a.status] - STATUS_RANK[b.status]) || (a.order - b.order);
+// Active golfers on the course first (ESPN order), then those yet to tee off, then CUT / WD / DQ.
+const byStatusThenOrder = (a, b) => (STATUS_RANK[a.status] - STATUS_RANK[b.status]) || ((a.toPar == null) - (b.toPar == null)) || (a.order - b.order);
 
 function markOut(p, status) {
   p.status = status;
@@ -328,6 +329,10 @@ export function normalizeEspnEvent(ev) {
       p.thru = tt ? fmtTeeTime(tt) : (state === 'post' ? 'F' : '–');
     }
   }
+
+  // Golfers who haven't hit a shot yet have no score (ESPN shows them at "E"), so they don't
+  // count toward positions — otherwise early starters at +1 would be T19 behind a field of E's.
+  for (const p of players) if (p.status === 'active' && !p.rounds.some((r) => r.started)) p.toPar = null;
 
   // Positions: ESPN's own when present, else computed with ties.
   const active = players.filter((p) => p.status === 'active' && p.toPar != null);
