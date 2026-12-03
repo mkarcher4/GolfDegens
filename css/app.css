@@ -351,14 +351,14 @@ html.overlay-open, html.overlay-open body { overflow: hidden; }
 .frl-table col.c-pos { width: 48px; }
 .frl-table col.c-golfer { width: auto; }
 .frl-table col.c-degen { width: 84px; }
-.frl-table col.c-r1 { width: 72px; }
+.frl-table col.c-thru { width: 60px; }
 .frl-table col.c-par { width: 70px; }
 .frl-table td.golfer-cell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .frl-table .nm-short { display: none; }
 @media (max-width: 600px) {
   .frl-table col.c-pos { width: 38px; }
   .frl-table col.c-degen { width: 62px; }
-  .frl-table col.c-r1 { width: 52px; }
+  .frl-table col.c-thru { width: 46px; }
   .frl-table col.c-par { width: 56px; }
   .frl-table th, .frl-table td { padding: 7px 3px; }
   .frl-table th:first-child, .frl-table td:first-child { padding-left: 10px; }
@@ -367,6 +367,6 @@ html.overlay-open, html.overlay-open body { overflow: hidden; }
   .frl-table .nm-full { display: none; }
   .frl-table .nm-short { display: inline; }
   .frl-table .undrafted { font-size: 11px; }
-  .frl-table td:nth-child(4) { font-size: 12px; white-space: nowrap; }
+  .frl-table td:nth-child(4) { white-space: nowrap; }
   .frl-table .score { min-width: 0; width: 42px; padding: 3px 0; }
 }
