@@ -510,8 +510,7 @@ function renderScorecard(ds, own) {
       : 'Not started';
     body = `<div class="sc-tabs" role="tablist">${tabs}</div>
       <div class="sc-summary">Round ${r.round}: ${summary}</div>
-      ${r.played || r.holes.some((h) => h.par != null) ? `${nineTable(r, 0, 'OUT')}${nineTable(r, 9, 'IN')}` : '<div class="empty">This round hasn\'t started.</div>'}
-      <div class="sc-legend"><span><span class="sc-num eagle">3</span> Eagle</span><span><span class="sc-num birdie">3</span> Birdie</span><span><span class="sc-num bogey">5</span> Bogey</span><span><span class="sc-num double">6</span> Double+</span></div>`;
+      ${r.played || r.holes.some((h) => h.par != null) ? `${nineTable(r, 0, 'OUT')}${nineTable(r, 9, 'IN')}` : '<div class="empty">This round hasn\'t started.</div>'}`;
   }
   return `<div class="sheet-backdrop" data-close-card></div>
   <div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(c.name)} scorecard">
