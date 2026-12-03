@@ -57,7 +57,6 @@ export default wrap(async (req, res) => {
     || JSON.stringify(prev.dfl) !== JSON.stringify(results.dfl);
   const patch = {};
   if (changed && (results.frlFinal || results.final || prev.final)) patch.result = { final: results.final, frlFinal: results.frlFinal, winner: results.winner, frlLeaders: results.frlLeaders, dfl: results.dfl };
-  if (!rec.espnEventId && lb.id) patch.espnEventId = lb.id;
   if (Object.keys(patch).length) { await patchWeek(week, patch); if (patch.result) await bump(); }
 
   send(res, 200, body, cacheHeaders(body));

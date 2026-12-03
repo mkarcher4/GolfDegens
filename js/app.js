@@ -592,6 +592,7 @@ function renderAdmin() {
       </div>
       <div class="help">Leave a box blank to use the default. Payout = stake × ${N - 1}. Changing a stake updates the season leaderboard right away.</div>
       <div class="row"><button class="btn primary" type="button" id="saveWeek">Save week</button>
+        <button class="btn" type="button" id="resetEspn" ${r.espnEventId || r.result ? '' : 'disabled'}>Reset ESPN data</button>
         <label class="help" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="wkLock" ${r.draftLocked ? 'checked' : ''}> Lock draft</label></div>
     </div>
   </section>
@@ -808,8 +809,13 @@ document.addEventListener('click', async (e) => {
       const patch = { rounds: num($('#wkRounds').value), stake: num($('#wkStake').value), frlStake: num($('#wkFrl').value), espnEventId: $('#wkEspn').value.trim() || null, draftLocked: $('#wkLock').checked || null, frl: $('#wkFrlMode').value || null };
       if (order.every(Boolean)) patch.order = order;
       else if (order.some(Boolean)) return toast('Fill all six draft slots (or none)', true);
-      return adm({ action: 'setWeek', week: w, patch }, 'Week saved');
+      if (String(patch.espnEventId ?? '') !== String(rec(w).espnEventId ?? '')) delete S.lb[w];
+      return adm({ action: 'setWeek', week: w, patch }, (d) => (d.resetResults ? 'Week saved · ESPN data reset' : 'Week saved'));
     }
+    case 'resetEspn':
+      if (!confirm('Clear the ESPN event ID and any saved leaderboard/results for this week? It will go back to finding the tournament automatically.')) return;
+      delete S.lb[w];
+      return adm({ action: 'resetEspn', week: w }, 'ESPN data reset — back to automatic');
     case 'undoPick': return adm({ action: 'undoPick', week: w }, 'Last pick removed');
     case 'resetDraft': if (confirm('Delete every pick for this tournament?')) return adm({ action: 'resetDraft', week: w }, 'Draft reset'); return;
     case 'saveOdds': return adm({ action: 'setOdds', week: w, text: $('#oddsText').value }, (d) => `${d.count} golfers saved`);

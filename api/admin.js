@@ -29,7 +29,22 @@ export default wrap(async (req, res) => {
         if (ord.length !== config.degens.length || !config.degens.every((d) => ord.includes(d))) return send(res, 400, { error: `Order must include each of ${config.degens.join(', ')} once` });
         patch.order = ord;
       }
+      // A different (or cleared) ESPN event means the saved leaderboard and results belong to
+      // the old event — throw them away so the week re-pulls from scratch.
+      const cur = (await store.get(K.week(week))) || {};
+      if ('espnEventId' in (b.patch || {}) && String(patch.espnEventId ?? '') !== String(cur.espnEventId ?? '')) {
+        patch.result = undefined;
+        await store.del(K.lb(week));
+        out.resetResults = true;
+      }
       out.week = await patchWeek(week, patch);
+      break;
+    }
+
+    case 'resetEspn': { // { week } — back to automatic: clear the event ID, saved leaderboard and results
+      needWeek();
+      await patchWeek(week, { espnEventId: undefined, result: undefined });
+      await store.del(K.lb(week));
       break;
     }
 
