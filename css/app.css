@@ -367,7 +367,7 @@ html.overlay-open, html.overlay-open body { overflow: hidden; }
   .frl-table .nm-full { display: none; }
   .frl-table .nm-short { display: inline; }
   .frl-table .undrafted { font-size: 11px; }
-  .frl-table td:nth-child(4) { white-space: nowrap; }
+  .frl-table td:nth-child(5) { white-space: nowrap; }
   .frl-table .score { min-width: 0; width: 42px; padding: 3px 0; }
 }
 

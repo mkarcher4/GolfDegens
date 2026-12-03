@@ -565,12 +565,12 @@ function renderFrlCard(ds, sw, res, players, own) {
     const d = own.reg.get(p.key);
     const r0 = p.rounds[0];
     const done = r0.holes >= 18;
-    return `<tr class="tappable ${d && d === S.me ? 'me' : ''}" data-card="${esc(p.name)}" data-round="1"><td class="pos num">${tied(p) ? 'T' : ''}${posOf(p)}</td><td class="golfer-cell" title="${esc(p.name)}"><span class="nm-full">${esc(p.name)}</span><span class="nm-short">${esc(shortName(p.name))}</span></td><td>${d ? degenTag(d) : '<span class="undrafted">Undrafted</span>'}</td><td class="c faint num">${done ? 'F' : r0.holes}</td><td class="r">${scoreCell(r0.toPar)}</td></tr>`;
+    return `<tr class="tappable ${d && d === S.me ? 'me' : ''}" data-card="${esc(p.name)}" data-round="1"><td class="pos num">${tied(p) ? 'T' : ''}${posOf(p)}</td><td class="golfer-cell" title="${esc(p.name)}"><span class="nm-full">${esc(p.name)}</span><span class="nm-short">${esc(shortName(p.name))}</span></td><td class="c">${scoreCell(r0.toPar)}</td><td>${d ? degenTag(d) : '<span class="undrafted">Undrafted</span>'}</td><td class="c faint num">${done ? 'F' : r0.holes}</td></tr>`;
   }).join('');
   const label = res.frlFinal ? (res.overridden.frl ? 'Final (set by commissioner)' : 'Final') : 'Round 1 live';
   return `<section class="card"><div class="card-h"><h2>First Round Leader</h2><span class="right faint" style="font-size:12px">${label}</span></div>
-    <table class="frl-table"><colgroup><col class="c-pos"><col class="c-golfer"><col class="c-degen"><col class="c-thru"><col class="c-par"></colgroup>
-      <thead><tr><th>Pos</th><th>Golfer</th><th>Degen</th><th class="c">Thru</th><th class="r">To par</th></tr></thead><tbody>${rows}</tbody></table>
+    <table class="frl-table"><colgroup><col class="c-pos"><col class="c-golfer"><col class="c-par"><col class="c-degen"><col class="c-thru"></colgroup>
+      <thead><tr><th>Pos</th><th>Golfer</th><th class="c">Score</th><th>Degen</th><th class="c">Thru</th></tr></thead><tbody>${rows}</tbody></table>
     <div class="note">Top 3 and ties after Round 1.</div></section>`;
 }
 
