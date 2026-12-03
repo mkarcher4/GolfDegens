@@ -407,3 +407,4 @@ html.overlay-open, html.overlay-open body { overflow: hidden; }
 .sc-num.eagle { width: 20px; height: 20px; border: 1.6px solid var(--red); border-radius: 50%; color: var(--red); box-shadow: 0 0 0 2px #fff, 0 0 0 3.6px var(--red); }
 .sc-num.bogey { border: 1.6px solid var(--navy); border-radius: 2px; color: var(--navy); }
 .sc-num.double { width: 20px; height: 20px; border: 1.6px solid var(--navy); border-radius: 1px; color: var(--navy); box-shadow: 0 0 0 2px #fff, 0 0 0 3.6px var(--navy); }
+.lb-search { border-bottom: 1px solid var(--line); }

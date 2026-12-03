@@ -592,6 +592,9 @@ function renderLeaderboard(ds, lb, own) {
   if (S.lbFilter === 'drafted') rows = rows.filter((p) => own.reg.has(p.key) || own.dfl.has(p.key));
   else if (S.lbFilter === 'moon') rows = rows.filter((p) => moons.has(p.key));
   else if (S.lbFilter !== 'all') rows = rows.filter((p) => own.reg.get(p.key) === S.lbFilter || own.dfl.get(p.key) === S.lbFilter);
+  // Search by golfer name (accents and punctuation ignored, so "aberg" finds Åberg).
+  const q = L.nameKey(S.lbSearch || '');
+  if (q) rows = rows.filter((p) => p.key.includes(q));
   const body = rows.map((p) => {
     const d = own.reg.get(p.key);
     const dd = own.dfl.get(p.key);
@@ -609,10 +612,11 @@ function renderLeaderboard(ds, lb, own) {
   return `<section class="card">
     <div class="card-h"><h2>Degen Leaderboard</h2>${(ds.r.order && ds.r.order.length) || ds.picks.length ? `<span class="right faint" style="font-size:12px">${players.length} golfers</span>` : refreshCtl(ds.t.week)}</div>
     <div class="filters">${filters.map(([k, l]) => `<button type="button" data-lbf="${k}" aria-pressed="${S.lbFilter === k}">${esc(l)}</button>`).join('')}</div>
+    <div class="search lb-search"><input id="lbSearch" type="search" placeholder="Search golfers" value="${esc(S.lbSearch || '')}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Search golfers"></div>
     <div class="scroll"><table class="lb-table">
       <colgroup><col class="c-pos"><col class="c-golfer"><col class="c-score"><col class="c-degen"><col class="c-today"><col class="c-thru"></colgroup>
       <thead><tr><th class="sticky-col">Pos</th><th>Golfer</th><th class="c">Score</th><th>Degen</th><th class="c">Today</th><th class="c">Thru</th></tr></thead>
-      <tbody>${body || '<tr><td colspan="6" class="empty">Nobody here.</td></tr>'}</tbody>
+      <tbody>${body || `<tr><td colspan="6" class="empty">${q ? `No golfer matches "${esc(S.lbSearch)}".` : 'Nobody here.'}</td></tr>`}</tbody>
     </table></div>
   </section>`;
 }
@@ -854,7 +858,7 @@ function render() {
   renderTabs();
   const view = $('#view');
   const focusId = document.activeElement && document.activeElement.id;
-  const caret = focusId === 'draftSearch' ? document.activeElement.selectionStart : null;
+  const caret = focusId === 'draftSearch' || focusId === 'lbSearch' ? document.activeElement.selectionStart : null;
   const scrollPlayers = $('.players') ? $('.players').scrollTop : 0;
   S._season = null;
   // Keep anything typed but not yet saved (e.g. a pick edit) across background refreshes.
@@ -866,7 +870,7 @@ function render() {
   view.innerHTML = S.route.tab === 'money' ? renderMoney() : S.route.tab === 'schedule' ? renderSchedule() : S.route.tab === 'admin' ? renderAdmin() : renderWeek();
   for (const [id, v] of dirty) {
     const el = document.getElementById(id);
-    if (!el || id === 'draftSearch') continue;
+    if (!el || id === 'draftSearch' || id === 'lbSearch') continue;
     if (el.type === 'checkbox') el.checked = v; else el.value = v;
   }
   if (focusId && $(`#${focusId}`)) { const el = $(`#${focusId}`); el.focus(); if (caret != null) el.setSelectionRange(caret, caret); }
@@ -988,6 +992,7 @@ document.addEventListener('input', (e) => {
     S.msDraft[S.adminWeek] = [...document.querySelectorAll('[data-ms]')].map((i) => i.value);
   }
   if (e.target.id === 'draftSearch') { S.draftSearch = e.target.value; render(); }
+  if (e.target.id === 'lbSearch') { S.lbSearch = e.target.value; render(); }
 });
 document.addEventListener('change', async (e) => {
   const el = e.target;
@@ -1060,6 +1065,7 @@ function whoAmI() {
 }
 
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target.id === 'lbSearch') { e.target.blur(); return; } // close the phone keyboard
   if (e.key !== 'Escape') return;
   if (S.card) { S.card = null; render(); } else if (S.teamsExpanded) { S.teamsExpanded = false; render(); }
 });
