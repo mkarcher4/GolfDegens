@@ -137,6 +137,7 @@ function lbFor(w) {
   return { ...lb, players: L.applyManualWd(lb.players, wd) };
 }
 const tourn = (w) => S.tournaments.find((t) => t.week === w);
+const seasonMoney = () => season();
 function season() {
   if (!S._season) S._season = L.computeSeason(S.tournaments, S.weeks, S.config);
   return S._season;
@@ -868,7 +869,7 @@ function renderMoney() {
       ${colgroup}<thead><tr>${mth('degen', 'Degen', 'sticky-col m-degen')}${mth('wins', 'Wins', 'c m-n')}${mth('frls', 'FRLs', 'c m-n')}${mth('mmgws', 'MMGW', 'c m-n m-mm', 'MMGW wins')}${mth('hios', 'HIO', 'c m-n', 'Holes-in-one')}${anyDfl ? mth('dfls', 'DFL', 'c m-n') : ''}${mth('winnings', '<span class="lbl-full">Winnings</span><span class="lbl-short">Won</span>', 'r m-amt')}${mth('net', 'Net', 'r m-amt')}</tr></thead>
       <tbody>${rows}</tbody>
     </table></div>
-    <div class="note"><b>Winnings</b> (Won) = money collected from the other Degens. <b>HIO</b> = holes-in-one by a Degen’s golfer: $1 from each Degen in round 1, $2 in round 2, $3 in round 3, $4 in round 4. <b>Net</b> = winnings minus stakes paid out on pots you didn't win (all six nets add up to $0).</div>
+    <div class="note"><b>Winnings</b> (Won) = money collected from the other Degens. <b>HIO</b> = holes-in-one by a Degen’s drafted golfer (not DFL picks): $1 from each Degen in round 1, $2 in round 2, $3 in round 3, $4 in round 4. <b>Net</b> = winnings minus stakes paid out on pots you didn't win (all six nets add up to $0).</div>
   </section>`;
 }
 
@@ -1143,6 +1144,16 @@ function renderStats() {
     </details>`).join('')}</div>
   </section>`;
 
+  // Hole-in-ones (app-tracked, current season)
+  const aces = [...seasonMoney().hioFund.list].sort((x, y) => y.week - x.week || y.round - x.round || y.hole - x.hole);
+  html += `<section class="card"><div class="card-h"><h2>Hole In Ones</h2><span class="right faint" style="font-size:12px">${S.config.season || ''} season</span></div>
+    ${aces.length ? `<div class="scroll"><table class="pairs hio-table"><thead><tr><th>Degen</th><th>Golfer</th><th class="c">Hole</th><th>Tournament</th></tr></thead><tbody>${aces.map((a) => {
+      const t = tourn(a.week);
+      return `<tr class="${a.degen === S.me ? 'me' : ''}"><td>${degenTag(a.degen)}</td><td>${esc(a.name)}</td><td class="c num">#${a.hole}<span class="faint"> · R${a.round}</span></td><td>${esc(t ? t.name : `Week ${a.week}`)}</td></tr>`;
+    }).join('')}</tbody></table></div>`
+    : `<div class="empty">No aces yet. Holes-in-one by drafted golfers show up here as they happen.</div>`}
+  </section>`;
+
   // Season tracker
   const anyPicks = season.degens.some((d) => d.picks);
   html += `<section class="card"><div class="card-h"><h2>${season.year} Season Draft Tracker</h2></div>
@@ -1327,7 +1338,7 @@ function renderPickEditor(ds) {
 // Remembered on this phone.
 const COLLAPSIBLE = {
   'Tournament Scoring': 'scoring', 'MMGW Index': 'mmgw', 'First Round Leader': 'frl', 'Degen Leaderboard': 'lb',
-  'Golfer Draft History': 'st-history', 'Degen Profiles': 'st-profiles', 'Most Loyal Pairings': 'st-pairs', 'Season Records': 'st-records',
+  'Golfer Draft History': 'st-history', 'Degen Profiles': 'st-profiles', 'Most Loyal Pairings': 'st-pairs', 'Season Records': 'st-records', 'Hole In Ones': 'st-hio',
 };
 // Titles that change with the season ("2027 Season Draft Tracker").
 const collapseKeyFor = (title) => COLLAPSIBLE[title] || (/Season Draft Tracker$/.test(title) ? 'st-tracker' : null);

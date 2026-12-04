@@ -522,11 +522,12 @@ export function computeSeason(tournaments, records, config, opts = {}) {
       mmgwStake: Number(rec.mmgwStake) > 0 ? Number(rec.mmgwStake) : 0, mmgwDegens: [], hios: [],
     };
 
-    // HIO fund: a drafted golfer's ace pays its Degen $round from each other Degen (R1 $1 … R4 $4).
+    // HIO fund: a drafted golfer's ace (regular picks only, not DFL) pays its Degen $round from each other Degen (R1 $1 … R4 $4).
     // Counted as soon as it happens — no need to wait for the tournament to finish.
     if (drafted) {
       for (const h of res.hios || []) {
-        const d = own.reg.get(h.key) || own.dfl.get(h.key);
+        // Only regular draft picks count — DFL picks at East Lake don't earn HIO money.
+        const d = own.reg.get(h.key);
         const stake = hioStake(Number(h.round));
         if (!d || !stake) continue;
         settle('hio', stake, [d]);

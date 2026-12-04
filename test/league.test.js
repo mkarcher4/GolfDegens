@@ -519,4 +519,8 @@ test('HIO fund: aces found on the cards pay $round from each other Degen', () =>
   // Undrafted aces pay nothing.
   const s2 = L.computeSeason([phx], { 4: { ...rec, picks: rec.picks.slice(1) } }, cfg);
   assert.equal(s2.hioFund.count, 0);
+  // DFL picks at East Lake don't count.
+  const s3 = L.computeSeason([phx], { 4: { ...rec, picks: [{ degen: 'MK', dfl: true, golfer: { name: 'A' } }, rec.picks[1]] } }, cfg);
+  assert.equal(s3.hioFund.count, 0);
+  assert.equal(s3.standings.find((r) => r.degen === 'MK').hios, 0);
 });
