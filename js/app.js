@@ -878,6 +878,29 @@ function statsRowsFiltered(st) {
   return rows;
 }
 
+function redrawStatsRows() {
+  const st = draftStats(), out = statsRowsHtml(st), tb = $('#statsRows'), more = $('#statsMoreWrap'), tiles = $('#statsTiles');
+  if (!tb) return render();
+  tb.innerHTML = out.html;
+  if (more) more.innerHTML = out.more;
+  if (tiles) tiles.innerHTML = out.tiles;
+}
+// Header tiles follow the table's filters: Degen chip, search, and a year picked in the sort menu.
+function statsTilesHtml(st, rows) {
+  const d = S.statsDegen && S.statsDegen !== 'all' ? S.statsDegen : null;
+  const sort = S.statsSort || 'total';
+  // The sheet history has picks by Degen and by year, but not by Degen per year, so a year only narrows "All".
+  const y = !d && sort.startsWith('y') ? sort.slice(1) : null;
+  const n = (row) => (d ? row.by[d] : y ? row.years[y] || 0 : row.total);
+  const picks = rows.reduce((a, row) => a + n(row), 0);
+  const golfers = rows.filter((row) => n(row) > 0).length;
+  const yrs = st.years;
+  const span = y || `${yrs[yrs.length - 1]}–${yrs[0]}`;
+  const who = [d, span, S.statsQuery ? `“${esc(S.statsQuery)}”` : ''].filter(Boolean).join(' · ');
+  return `<div class="pot"><div class="lbl">Picks tracked</div><div class="amt num">${picks.toLocaleString()}</div><div class="who">${who}</div></div>
+    <div class="pot"><div class="lbl">Golfers drafted</div><div class="amt num">${golfers}</div><div class="who">${who}</div></div>`;
+}
+
 function statsRowsHtml(st) {
   const rows = statsRowsFiltered(st);
   const degens = S.config.degens;
@@ -894,26 +917,19 @@ function statsRowsHtml(st) {
       <td class="c num">${r.wins || ''}</td>
     </tr>`).join('') || `<tr><td colspan="${7 + degens.length + st.years.length}" class="empty">No golfers match.</td></tr>`;
   const more = show.length < rows.length ? `<button class="btn" type="button" id="statsMore">Show all ${rows.length} golfers</button>` : '';
-  return { html, more, count: rows.length };
+  return { html, more, count: rows.length, tiles: statsTilesHtml(st, rows) };
 }
 
 function renderStats() {
   const st = draftStats();
   const degens = S.config.degens;
-  const top = [...st.rows].sort((a, b) => b.total - a.total)[0];
-  const pair = st.pairs[0];
   const season = st.season;
   const out = statsRowsHtml(st);
   const sort = S.statsSort || 'total';
   const yrs = st.years;
   const firstYear = yrs[yrs.length - 1], lastYear = yrs[0];
 
-  let html = `<div class="pots">
-    <div class="pot"><div class="lbl">Picks tracked</div><div class="amt num">${st.totalPicks.toLocaleString()}</div><div class="who">${firstYear}–${lastYear}</div></div>
-    <div class="pot"><div class="lbl">Golfers drafted</div><div class="amt num">${st.rows.length}</div></div>
-    <div class="pot"><div class="lbl">Most drafted</div><div class="amt" style="font-size:17px">${esc(top.golfer)}</div><div class="who">${top.total} times · avg round ${top.avgRound}</div></div>
-    <div class="pot"><div class="lbl">Biggest crush</div><div class="amt" style="font-size:17px">${degenTag(pair.degen)} ${esc(pair.golfer)}</div><div class="who">${pair.n} times · ${Math.round(pair.share * 100)}% of his picks</div></div>
-  </div>`;
+  let html = `<div class="pots" id="statsTiles">${out.tiles}</div>`;
 
   // Golfer table
   html += `<section class="card" id="statsCard" style="${S.statsHoldH ? `min-height:${S.statsHoldH}px` : ''}">
@@ -1165,7 +1181,8 @@ function render() {
     if (!el || id === 'draftSearch' || id === 'lbSearch' || id === 'statsSearch') continue;
     if (el.type === 'checkbox') el.checked = v; else el.value = v;
   }
-  if (focusId && $(`#${focusId}`)) { const el = $(`#${focusId}`); el.focus({ preventScroll: true }); if (caret != null) el.setSelectionRange(caret, caret); }
+  // Never re-focus a dropdown: on iOS that pops its picker back open.
+  if (focusId && $(`#${focusId}`) && $(`#${focusId}`).tagName !== 'SELECT') { const el = $(`#${focusId}`); el.focus({ preventScroll: true }); if (caret != null) el.setSelectionRange(caret, caret); }
   if ($('.players')) $('.players').scrollTop = scrollPlayers;
   if (Math.abs(window.scrollY - pageY) > 1) window.scrollTo(0, pageY); // background refreshes never move the page
   schedulePoll();
@@ -1316,9 +1333,7 @@ document.addEventListener('input', (e) => {
     if (e.target.value && !S.statsHoldH && card) S.statsHoldH = card.offsetHeight;
     if (!e.target.value) S.statsHoldH = 0;
     if (card) card.style.minHeight = S.statsHoldH ? `${S.statsHoldH}px` : '';
-    const st = draftStats(), out = statsRowsHtml(st), tb = $('#statsRows'), more = $('#statsMoreWrap');
-    if (tb) tb.innerHTML = out.html;
-    if (more) more.innerHTML = out.more;
+    redrawStatsRows();
     return;
   }
   if (e.target.id === 'lbSearch') {
@@ -1336,7 +1351,12 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', async (e) => {
   const el = e.target;
   if (el.id === 'weekSelect') return go(`#/week/${el.value}`);
-  if (el.id === 'statsSort') { S.statsSort = el.value; return render(); }
+  if (el.id === 'statsSort') {
+    // Redraw just the rows and tiles, and let go of the menu so iOS doesn't pop the picker back open.
+    S.statsSort = el.value;
+    el.blur();
+    return redrawStatsRows();
+  }
   if (el.id === 'showTaken') { S.showTaken = el.checked; return render(); }
   if (el.id === 'adminWeek') { S.adminWeek = Number(el.value); S.skipDirty = true; return render(); }
   if (el.id === 'ordersFile' || el.id === 'schedFile') {
