@@ -408,3 +408,16 @@ test('Degen-specific average draft round', async () => {
   assert.equal(L.degenAvgRound(cy, 'CC'), Math.round(((26 + 67 + 2) / 26) * 10) / 10);
   assert.equal(L.degenAvgRound(cy, 'GW', '2025'), null);
 });
+
+test('golfer nationality map', async () => {
+  const C = await import('../js/golfer-countries.js');
+  const H = (await import('../js/draft-history.js')).default;
+  const names = new Set(H.map((h) => h.golfer));
+  for (const n of Object.keys(C.GOLFER_COUNTRY)) assert.ok(names.has(n), n);
+  assert.equal(C.GOLFER_COUNTRY['Rory McIlroy'], 'NIR');
+  assert.equal(C.GOLFER_COUNTRY['Robert MacIntyre'], 'SCO');
+  assert.equal(C.GOLFER_COUNTRY['Scottie Scheffler'], undefined);   // defaults to USA
+  assert.equal(C.countryCode('United States'), 'USA');
+  assert.equal(C.countryCode('Northern Ireland'), 'NIR');
+  assert.match(C.flagUrl('NIR'), /gb-nir\.svg$/);
+});

@@ -762,6 +762,7 @@ export function buildDraftStats(history, tournaments, records, degens, season, h
       }
       b.roundSum = (v.avg || 0) * n; b.roundN = v.avg ? n : 0;
     }
+    r.inHistory = true;
     rows.set(r.key, r);
   }
   for (const w of historyWins) {
@@ -780,6 +781,7 @@ export function buildDraftStats(history, tournaments, records, degens, season, h
       const key = nameKey(p.golfer.name);
       if (!rows.has(key)) rows.set(key, blank(p.golfer.name));
       const r = rows.get(key);
+      if (p.golfer.country && !r.espnCountry) r.espnCountry = p.golfer.country;   // ESPN's country text, for the country filter
       r.total++;
       r.by[p.degen] = (r.by[p.degen] || 0) + 1;
       r.years[year] = (r.years[year] || 0) + 1;
