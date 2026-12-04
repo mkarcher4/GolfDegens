@@ -812,11 +812,23 @@ function renderSchedule() {
   const s = season();
   const cur = L.currentWeek(S.tournaments, todayISO());
   const list = (arr) => (arr && arr.length ? arr.map(esc).join(', ') : '');
+  const lastName = (n) => esc(String(n).split(' ').slice(-1)[0]);
+  // Phones: each week as two lines (name/date/tier, then stakes and winners) — no sideways scroll.
+  const items = S.tournaments.map((t) => {
+    const w = s.weeks.find((x) => x.week === t.week) || {};
+    const who = (d) => (d === 'Undrafted' ? '<span class="undrafted">Undrafted</span>' : degenTag(d));
+    const win = w.winnerDegen ? `<span class="si-res"><span class="si-k">Win</span>${who(w.winnerDegen)}${w.golfWinner ? `<span class="si-g">${flagImg(w.golfWinnerFlag)}${lastName(w.golfWinner)}</span>` : ''}</span>` : '';
+    const frl = w.noFrl ? '' : w.frlDegens && w.frlDegens.length
+      ? `<span class="si-res"><span class="si-k">FRL</span>${w.frlDegens[0] === 'Undrafted' ? who('Undrafted') : w.frlDegens.map(degenTag).join(' ')}${w.golfFrl && w.golfFrl.length ? `<span class="si-g">${flagImg((w.golfFrlFlags || [])[0])}${lastName(w.golfFrl[0])}${w.golfFrl.length > 1 ? ` +${w.golfFrl.length - 1}` : ''}</span>` : ''}</span>` : '';
+    return `<div class="si clickable ${t.week === cur ? 'current' : ''}" data-week="${t.week}" role="link" tabindex="0">
+      <div class="si-1"><span class="si-n">${t.label ? '–' : t.week}</span><span class="si-name">${esc(t.name)}${t.tag ? `<span class="badge ${t.tag}">${t.tag === 'Co-sanctioned' ? 'Co-sanc.' : t.tag}</span>` : ''}</span><span class="si-date">${esc(t.dateLabel)}</span><span class="tier tier-${t.tier}">${t.tier}</span></div>
+      <div class="si-2"><span class="si-money">$${w.stake}<span class="faint"> · </span>${w.noFrl ? '<span class="faint">No FRL</span>' : `FRL $${w.frlStake}`}</span>${win}${frl}</div>
+    </div>`;
+  }).join('');
   const rows = S.tournaments.map((t) => {
     const w = s.weeks.find((x) => x.week === t.week) || {};
     const winner = w.winnerDegen ? (w.winnerDegen === 'Undrafted' ? '<span class="undrafted">Undrafted</span>' : degenTag(w.winnerDegen)) : '';
     const frlD = w.noFrl ? '<span class="faint">No FRL</span>' : w.frlDegens && w.frlDegens.length ? (w.frlDegens[0] === 'Undrafted' ? '<span class="undrafted">Undrafted</span>' : w.frlDegens.map(degenTag).join(' ')) : '';
-    const lastName = (n) => esc(String(n).split(' ').slice(-1)[0]);
     return `<tr class="clickable ${t.week === cur ? 'current' : ''}" data-week="${t.week}">
       <td class="num faint">${t.label ? '–' : t.week}</td>
       <td class="tname sticky-col">${esc(t.name)}${t.tag ? `<span class="badge ${t.tag}">${t.tag === 'Co-sanctioned' ? 'Co-sanc.' : t.tag}</span>` : ''}</td>
@@ -824,9 +836,7 @@ function renderSchedule() {
       <td class="c"><span class="tier tier-${t.tier}">${t.tier}</span></td>
       <td class="muted loc">${esc(t.location)}</td>
       <td class="r num">$${w.stake}</td>
-      <td class="r num">$${w.payout}</td>
       <td class="r num ${w.noFrl ? 'faint' : ''}">${w.noFrl ? '—' : `$${w.frlStake}`}</td>
-      <td class="r num ${w.noFrl ? 'faint' : ''}">${w.noFrl ? '—' : `$${w.frlPayout}`}</td>
       <td class="c">${winner}</td>
       <td class="c">${frlD}</td>
       <td>${w.golfWinner ? `${flagImg(w.golfWinnerFlag)}${lastName(w.golfWinner)}` : ''}</td>
@@ -835,11 +845,12 @@ function renderSchedule() {
   }).join('');
   return `<section class="card">
     <div class="card-h"><h2>${S.config.season || ''} PGA Tour Schedule</h2><span class="right faint" style="font-size:12px">Tap a row to open it</span></div>
-    <div class="scroll"><table class="sched">
-      <thead><tr><th>#</th><th class="sticky-col">Tournament</th><th>Date</th><th class="c">Tier</th><th class="loc">Location</th><th class="r">Stakes</th><th class="r">Payout</th><th class="r">FRL Stakes</th><th class="r">FRL Payout</th><th class="c">Winner</th><th class="c">FRL</th><th>Golf Winner</th><th>Golf FRL</th></tr></thead>
+    <div class="sched-list">${items}</div>
+    <div class="scroll sched-wide"><table class="sched">
+      <thead><tr><th>#</th><th class="sticky-col">Tournament</th><th>Date</th><th class="c">Tier</th><th class="loc">Location</th><th class="r">Stakes</th><th class="r">FRL Stakes</th><th class="c">Winner</th><th class="c">FRL</th><th>Golf Winner</th><th>Golf FRL</th></tr></thead>
       <tbody>${rows}</tbody>
     </table></div>
-    <div class="note">Stakes are per Degen; Payout = stakes × ${S.config.degens.length - 1}. Rolled-over FRL stakes show on the week they apply.</div>
+    <div class="note">Stakes are per Degen; the winner collects the stake from each of the other ${S.config.degens.length - 1} Degens. Rolled-over FRL stakes show on the week they apply.</div>
   </section>`;
 }
 
@@ -1319,14 +1330,14 @@ document.addEventListener('click', async (e) => {
   if (e.target.closest('[data-close-watch]')) { S.watch = false; return render(); }
   const rt = e.target.closest('[data-card-round]');
   if (rt) { if (S.card) { S.card.round = Number(rt.dataset.cardRound); render(); } return; }
-  const el = e.target.closest('button, tr[data-week], th[data-ssort]');
+  const el = e.target.closest('button, tr[data-week], .si[data-week], th[data-ssort]');
   // Tapping a collapsible table's title row (not one of its buttons) folds it too.
   const ch = !el && e.target.closest('.card-h.collapsible');
   if (ch) { const k = ch.closest('section.card').dataset.collapse; if (k) toggleCollapse(k); return; }
   if (!el) return;
 
   if (el.dataset.week && el.matches('.arrow')) return go(`#/week/${el.dataset.week}`);
-  if (el.matches('tr[data-week]')) return go(`#/week/${el.dataset.week}`);
+  if (el.matches('tr[data-week], .si[data-week]')) return go(`#/week/${el.dataset.week}`);
   if (el.dataset.lbf) { S.lbFilter = el.dataset.lbf; return render(); }
   // Multi-select chips: tap to add/remove; "All" clears.
   const toggle = (list, k) => (k === 'all' ? [] : (list || []).includes(k) ? list.filter((x) => x !== k) : [...(list || []), k]);
@@ -1591,3 +1602,9 @@ document.addEventListener('touchmove', (e) => { if (e.touches && e.touches.lengt
   render();
   if (!S.me) whoAmI();
 })();
+
+// Schedule rows on phones are links: open with Enter or Space too.
+document.addEventListener('keydown', (e) => {
+  const si = (e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('.si[data-week]');
+  if (si) { e.preventDefault(); go(`#/week/${si.dataset.week}`); }
+});

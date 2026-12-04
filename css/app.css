@@ -566,3 +566,26 @@ td[style*="color:#fff"] .st-dots em { color: #FFE08A; }
 .card.collapsed { min-height: 0 !important; }
 .card-h .collapse-btn:only-of-type { margin-left: auto; }
 .card-h h2 + .collapse-btn { margin-left: auto; }
+/* Schedule: two-line weeks on phones, full table on wider screens */
+.sched-list { display: none; }
+@media (max-width: 1100px) {
+  .sched-wide { display: none; }
+  .sched-list { display: block; }
+}
+.si { padding: 9px 14px 10px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.si:last-child { border-bottom: 0; }
+.si.current { background: #FFF8E1; }
+.si:active { background: #F2F5F9; }
+.si:focus-visible { outline: 2px solid var(--navy); outline-offset: -2px; }
+.si-1 { display: flex; align-items: center; gap: 8px; }
+.si-n { flex: none; width: 20px; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.si-name { flex: 1; min-width: 0; font-weight: 700; font-size: 14.5px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.si-name .badge { margin-left: 6px; }
+.si-date { flex: none; font-size: 12.5px; color: var(--ink-2); white-space: nowrap; }
+.si-1 .tier { flex: none; }
+.si-2 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 4px 0 0 28px; font-size: 12.5px; color: var(--ink-2); }
+.si-money { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.si-res { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.si-k { font-size: 10.5px; font-weight: 800; letter-spacing: .4px; text-transform: uppercase; color: var(--ink-3); }
+.si-g { color: var(--ink); font-weight: 600; }
+.si-g .flag { margin-right: 3px; }
