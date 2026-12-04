@@ -1,5 +1,5 @@
 import * as L from './league.js';
-import draftHistory, { HISTORY_WINS, HISTORY_EXTRA_PICKS, SEASON_RECORDS } from './draft-history.js';
+import draftHistory, { HISTORY_WINS, HISTORY_EXTRA_PICKS, HISTORY_DRAFTS, SEASON_RECORDS } from './draft-history.js';
 import { COUNTRIES, GOLFER_COUNTRY, HISTORY_DEFAULT_COUNTRY, countryCode, flagUrl } from './golfer-countries.js';
 
 // ───────────────────────── State ─────────────────────────
@@ -1136,6 +1136,10 @@ function degenCareer(st, rec, d) {
     wins += (r.winsBy && Object.values(r.winsYD || {}).reduce((a, m) => a + (m[d] || 0), 0)) || 0;
   }
   const rr = rec.rows.find((x) => x.degen === d) || { wins: 0, frls: 0, winnings: 0, by: {} };
+  // Drafts the Degen was in: the spreadsheet's tabs, the 3M-style weeks with no tab, and every app draft he picked in.
+  const drafts = Object.values(HISTORY_DRAFTS).reduce((x, y) => x + y, 0)
+    + HISTORY_EXTRA_PICKS.filter((x) => x.noTab).length
+    + Object.values(S.weeks || {}).filter((w) => (w.picks || []).some((pk) => pk.degen === d)).length;
   const seasons = Object.entries(rr.by).filter(([, v]) => v);
   const best = seasons.sort((a, b) => b[1].wins - a[1].wins || b[1].winnings - a[1].winnings)[0];
   return {
@@ -1143,7 +1147,7 @@ function degenCareer(st, rec, d) {
     wins: rr.wins, frls: rr.frls, winnings: rr.winnings, seasons: seasons.length,
     golferWins: wins, hitRate: picks ? wins / picks : 0,
     best: best && best[1].wins ? { year: best[0], wins: best[1].wins } : null,
-    loyal: mine[0] ? { golfer: mine[0].golfer, n: mine[0].by[d], share: mine[0].by[d] / picks } : null,
+    drafts, loyal: mine[0] ? { golfer: mine[0].golfer, n: mine[0].by[d], share: drafts ? mine[0].by[d] / drafts : 0 } : null,
     favorites: mine.slice(0, 5).map((r) => ({ golfer: r.golfer, n: r.by[d], won: Object.values(r.winsYD || {}).reduce((a, m) => a + (m[d] || 0), 0) })),
   };
 }
@@ -1160,7 +1164,7 @@ function degenProfilesCard(st) {
       <div class="pf-lines">
         ${c.best ? `<div><span class="faint">Best season</span> <b>${c.best.year}</b> · ${c.best.wins} win${c.best.wins === 1 ? '' : 's'}</div>` : ''}
         <div><span class="faint">Win rate</span> <b>${(c.hitRate * 100).toFixed(1)}%</b> of picks won</div>
-        ${c.loyal ? `<div><span class="faint">Most drafted</span> <b>${esc(c.loyal.golfer)}</b> · ×${c.loyal.n} (${Math.round(c.loyal.share * 100)}% of picks)</div>` : ''}
+        ${c.loyal ? `<div><span class="faint">Most drafted</span> <b>${esc(c.loyal.golfer)}</b> · ×${c.loyal.n} (${Math.round(c.loyal.share * 100)}% of ${c.drafts} drafts)</div>` : ''}
       </div>
       <div class="pf-sub">Favorites</div>
       <ol class="pf-fav">${c.favorites.map((f, i) => `<li><span class="pf-i">${i + 1}.</span><span class="pf-g">${esc(f.golfer)}${f.won ? ` <span class="st-dots">${'<span class="st-dot"></span>'.repeat(Math.min(f.won, 3))}</span>` : ''}</span><b class="num">×${f.n}</b></li>`).join('')}</ol>

@@ -309,8 +309,12 @@ export const HISTORY_WINS = [
 // so they count toward picks and wins but not toward anyone's average round.
 export const HISTORY_EXTRA_PICKS = [
   { season: 2025, tournament: 'Mexico Open', degen: 'JR', golfer: 'Brian Campbell' },   // manual correction
-  { season: 2026, tournament: '3M Open', degen: 'JR', golfer: 'Jackson Koivun' },
+  { season: 2026, tournament: '3M Open', degen: 'JR', golfer: 'Jackson Koivun', noTab: true },
 ];
+
+// Drafts held each season (one per counted tournament tab in the draft spreadsheet).
+// A golfer can only be drafted once per tournament, so "% of drafts" = times picked / drafts.
+export const HISTORY_DRAFTS = { 2024: 39, 2025: 34, 2026: 26 };
 
 export const SEASON_RECORDS = {
   2024: { MK: { wins: 7, frls: 2, winnings: 800 }, MM: { wins: 6, frls: 3, winnings: 760 }, CC: { wins: 5, frls: 3, winnings: 620 }, GW: { wins: 3, frls: 6, winnings: 475 }, JS: { wins: 3, frls: 2, winnings: 385 }, JR: { wins: 2, frls: 4, winnings: 350 }, Undrafted: { wins: 8, frls: 8, winnings: 930 } },
