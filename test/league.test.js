@@ -325,3 +325,32 @@ test('How to Watch: TV windows, clock parsing, live now, ESPN networks', () => {
   assert.deepEqual(L.tvWindows(schedule.find((t) => t.week === 4), {}), []); // nothing posted
   assert.deepEqual(L.broadcastNames({ broadcasts: [{ names: ['Golf Channel', 'NBC'] }], geoBroadcasts: [{ media: { shortName: 'Peacock' } }, { media: { shortName: 'NBC' } }] }), ['Golf Channel', 'NBC', 'Peacock']);
 });
+
+test('draft stats: history totals kept, app picks added by tournament year', async () => {
+  const { default: history } = await import('../js/draft-history.js');
+  const degens = cfg.degens;
+  const base = L.buildDraftStats(history, schedule, {}, degens, 2027);
+  assert.equal(base.rows.length, 221);
+  assert.equal(base.totalPicks, 3630);
+  const young = base.rows.find((r) => r.golfer === 'Cameron Young');
+  assert.deepEqual([young.total, young.by.CC, young.years[2024], young.avgRound], [64, 26, 21, 2.8]);
+  assert.deepEqual(base.years, [2026, 2025, 2024]);
+  assert.deepEqual([base.pairs[0].degen, base.pairs[0].golfer, base.pairs[0].n], ['CC', 'Cameron Young', 26]);
+  // app picks: Hero (2026) + AmEx (2027); a brand-new golfer; a winner
+  const records = {
+    33: { picks: [{ pick: 1, round: 1, degen: 'MK', golfer: { name: 'Cameron Young' } }] },
+    1: { picks: [{ pick: 1, round: 1, degen: 'CC', golfer: { name: 'Cameron Young' } }, { pick: 2, round: 2, degen: 'JR', golfer: { name: 'Brand New Guy' } }],
+         result: { final: true, winner: { name: 'Brand New Guy', key: 'brand new guy' }, frlFinal: false, frlLeaders: [] } },
+  };
+  const s = L.buildDraftStats(history, schedule, records, degens, 2027);
+  const y2 = s.rows.find((r) => r.golfer === 'Cameron Young');
+  assert.deepEqual([y2.total, y2.by.CC, y2.by.MK, y2.years[2026], y2.years[2027]], [66, 27, 12, 20, 1]);
+  assert.equal(y2.avgRound, Math.round(((2.8 * 64 + 1 + 1) / 66) * 10) / 10);
+  const nu = s.rows.find((r) => r.golfer === 'Brand New Guy');
+  assert.deepEqual([nu.total, nu.by.JR, nu.years[2027], nu.avgRound, nu.wins], [1, 1, 1, 2, 1]);
+  assert.deepEqual(s.years, [2027, 2026, 2025, 2024]);
+  const jr = s.season.degens.find((d) => d.degen === 'JR');
+  assert.deepEqual([jr.picks, jr.wins, jr.avgWinRound], [1, 1, 2]);
+  assert.equal(s.season.winning[0].golfer, 'Brand New Guy');
+  assert.equal(s.season.degens.find((d) => d.degen === 'MK').picks, 0); // Hero pick is 2026, not the 2027 season
+});

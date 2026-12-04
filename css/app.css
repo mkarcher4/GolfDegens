@@ -461,3 +461,36 @@ button.tv-app { border: 0; width: 100%; text-align: left; font: inherit; cursor:
 .mm-flags { display: inline-flex; align-items: center; gap: 3px; flex-wrap: wrap; }
 .mm-flags .flag.sm { width: 16px; height: 12px; margin: 0; }
 .sheet-name .frl-badge { font-size: 10.5px; vertical-align: 3px; }
+
+/* ── Stats tab ── */
+.st-controls select { height: 38px; border: 1px solid var(--line); border-radius: 10px; padding: 0 8px; background: #F9FAFB; max-width: 46%; }
+.stats-table th, .stats-table td { font-size: 13.5px; padding: 6px 7px; }
+.stats-table .st-golfer { font-weight: 600; max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
+.stats-table td.st-heat { min-width: 34px; font-weight: 700; }
+.stats-table th.hl { background: var(--navy); }
+.stats-table td.hl { box-shadow: inset 0 0 0 2px var(--navy); }
+.stats-table td.st-cur { background: #FFF8E1; font-weight: 700; }
+.st-more { display: flex; justify-content: center; padding: 10px; }
+.st-more:empty { display: none; }
+.profiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px; padding: 12px; }
+.profile { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.profile.mine { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue) inset; }
+.pf-h { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.pf-n { font-size: 12.5px; color: var(--ink-2); }
+.pf-fav { margin: 0; padding: 0; list-style: none; font-size: 13.5px; }
+.pf-fav li { display: flex; align-items: baseline; gap: 6px; padding: 2px 0; }
+.pf-fav .pf-i { color: var(--ink-3); font-weight: 700; width: 14px; flex: none; }
+.pf-fav .pf-g { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-fav li b { flex: none; color: var(--navy); }
+.pairs td { font-size: 14px; }
+.pairs .rank { width: 28px; color: var(--ink-3); font-weight: 700; }
+.season-table td, .season-table th { font-size: 14px; }
+.win-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.win-row:first-of-type { border-top: 0; }
+.win-t { font-weight: 700; color: var(--navy); }
+@media (max-width: 600px) {
+  .season-table { table-layout: fixed; width: 100%; }
+  .season-table th, .season-table td { padding: 7px 4px; font-size: 13px; }
+  .season-table thead th { white-space: normal; line-height: 1.15; font-size: 11.5px; }
+  .season-table th:first-child, .season-table td:first-child { width: 58px; padding-left: 10px; }
+}

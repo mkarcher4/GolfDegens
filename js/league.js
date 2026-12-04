@@ -731,3 +731,64 @@ export function windowLive(w, todayISO, nowMinutes) {
   const s = parseClock(w.start), e = parseClock(w.end);
   return w.date === todayISO && s != null && e != null && nowMinutes >= s && nowMinutes < e;
 }
+
+// ───────────────────────── Draft stats ─────────────────────────
+// History (2024–2026 spreadsheet totals) + every pick made in the app, counted by tournament year.
+export function buildDraftStats(history, tournaments, records, degens, season) {
+  const rows = new Map();
+  const yearSet = new Set();
+  const blank = (name) => ({ golfer: name, key: nameKey(name), total: 0, by: Object.fromEntries(degens.map((d) => [d, 0])), years: {}, roundSum: 0, roundN: 0, wins: 0 });
+  for (const h of history || []) {
+    const r = blank(h.golfer);
+    r.total = h.total;
+    for (const d of degens) r.by[d] = (h.by && h.by[d]) || 0;
+    for (const [y, n] of Object.entries(h.years || {})) { r.years[y] = n; yearSet.add(Number(y)); }
+    r.roundSum = (h.avgRound || 0) * h.total;
+    r.roundN = h.avgRound ? h.total : 0;
+    rows.set(r.key, r);
+  }
+  const winning = [];
+  const seasonDegens = Object.fromEntries(degens.map((d) => [d, { degen: d, picks: 0, wins: 0, frls: 0, winRounds: [], firstRound: 0 }]));
+  for (const t of tournaments) {
+    const rec = records[t.week] || {};
+    const picks = rec.picks || [];
+    if (!picks.length) continue;
+    const year = Number(String(t.start).slice(0, 4));
+    yearSet.add(year);
+    const res = effectiveResults(rec);
+    for (const p of picks) {
+      const key = nameKey(p.golfer.name);
+      if (!rows.has(key)) rows.set(key, blank(p.golfer.name));
+      const r = rows.get(key);
+      r.total++;
+      r.by[p.degen] = (r.by[p.degen] || 0) + 1;
+      r.years[year] = (r.years[year] || 0) + 1;
+      if (!p.dfl && p.round) { r.roundSum += p.round; r.roundN++; }
+      const won = !p.dfl && res.final && res.winner && res.winner.key === key;
+      if (won) r.wins++;
+      if (year === season && seasonDegens[p.degen]) {
+        const s = seasonDegens[p.degen];
+        s.picks++;
+        if (p.round === 1 && !p.dfl) s.firstRound++;
+        if (won) { s.wins++; s.winRounds.push(p.round); winning.push({ week: t.week, tournament: t.name, golfer: p.golfer.name, degen: p.degen, round: p.round, pick: p.pick }); }
+        if (!p.dfl && res.frlFinal && frlActive(t, rec) && res.frlLeaders.some((x) => x.key === key)) s.frls++;
+      }
+    }
+  }
+  const list = [...rows.values()].map((r) => ({ ...r, avgRound: r.roundN ? Math.round((r.roundSum / r.roundN) * 10) / 10 : null }));
+  const years = [...yearSet].sort((a, b) => b - a);
+  const totalPicks = list.reduce((s, r) => s + r.total, 0);
+  const profiles = degens.map((d) => {
+    const mine = list.filter((r) => r.by[d] > 0).sort((a, b) => b.by[d] - a.by[d] || a.golfer.localeCompare(b.golfer));
+    const picks = mine.reduce((s, r) => s + r.by[d], 0);
+    return { degen: d, picks, unique: mine.length, favorites: mine.slice(0, 3).map((r) => ({ golfer: r.golfer, n: r.by[d] })) };
+  });
+  const pairs = [];
+  for (const r of list) for (const d of degens) if (r.by[d] > 0) pairs.push({ degen: d, golfer: r.golfer, n: r.by[d], share: r.by[d] / r.total });
+  pairs.sort((a, b) => b.n - a.n || b.share - a.share);
+  const seasonRows = degens.map((d) => {
+    const s = seasonDegens[d];
+    return { ...s, avgWinRound: s.winRounds.length ? Math.round((s.winRounds.reduce((a, b) => a + b, 0) / s.winRounds.length) * 10) / 10 : null };
+  });
+  return { rows: list, years, totalPicks, profiles, pairs: pairs.slice(0, 8), season: { year: season, degens: seasonRows, winning } };
+}

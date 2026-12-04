@@ -1,4 +1,5 @@
 import * as L from './league.js';
+import draftHistory from './draft-history.js';
 
 // ───────────────────────── State ─────────────────────────
 const S = {
@@ -129,6 +130,7 @@ const TABS = [
   { id: 'week', label: 'This Week', icon: '<path d="M6 21V3l11 4-11 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><ellipse cx="12" cy="21" rx="7" ry="1.6" fill="currentColor" opacity=".35"/>' },
   { id: 'money', label: 'Money', icon: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 9.2c-.6-1-1.7-1.5-3-1.5-1.8 0-3 .9-3 2.2 0 3 6 1.6 6 4.4 0 1.3-1.3 2.2-3.1 2.2-1.4 0-2.6-.6-3.1-1.6M12 6v12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' },
   { id: 'schedule', label: 'Schedule', icon: '<rect x="3.5" y="5" width="17" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' },
+  { id: 'stats', label: 'Stats', icon: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' },
   { id: 'admin', label: 'Commish', icon: '<circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' },
 ];
 
@@ -838,6 +840,112 @@ function renderSchedule() {
   </section>`;
 }
 
+// ───────────────────────── STATS VIEW ─────────────────────────
+function draftStats() {
+  return L.buildDraftStats(draftHistory, S.tournaments, S.weeks, S.config.degens, Number(S.config.season) || 2027);
+}
+const STATS_PAGE = 40;
+
+function statsRowsFiltered(st) {
+  const d = S.statsDegen || 'all';
+  const q = L.nameKey(S.statsQuery || '');
+  let rows = st.rows.filter((r) => (d === 'all' || r.by[d] > 0) && (!q || r.key.includes(q)));
+  const sort = S.statsSort || 'total';
+  const byName = (a, b) => a.golfer.localeCompare(b.golfer);
+  if (sort === 'avg') rows.sort((a, b) => (a.avgRound ?? 99) - (b.avgRound ?? 99) || b.total - a.total);
+  else if (sort === 'name') rows.sort(byName);
+  else if (sort === 'wins') rows.sort((a, b) => b.wins - a.wins || b.total - a.total);
+  else if (sort.startsWith('y')) { const y = sort.slice(1); rows.sort((a, b) => (b.years[y] || 0) - (a.years[y] || 0) || b.total - a.total); }
+  else if (d !== 'all') rows.sort((a, b) => b.by[d] - a.by[d] || b.total - a.total || byName(a, b));
+  else rows.sort((a, b) => b.total - a.total || byName(a, b));
+  return rows;
+}
+
+function statsRowsHtml(st) {
+  const rows = statsRowsFiltered(st);
+  const degens = S.config.degens;
+  const max = Object.fromEntries(degens.map((d) => [d, Math.max(1, ...st.rows.map((r) => r.by[d]))]));
+  const show = S.statsAll || S.statsQuery ? rows : rows.slice(0, STATS_PAGE);
+  const heat = (n, m) => (n ? `background:rgba(11,79,156,${(0.08 + 0.55 * (n / m)).toFixed(2)});${n / m > 0.55 ? 'color:#fff;' : ''}` : '');
+  const html = show.map((r, i) => `<tr>
+      <td class="num faint">${i + 1}</td>
+      <td class="sticky-col st-golfer">${esc(r.golfer)}</td>
+      <td class="c num"><b>${r.total}</b></td>
+      <td class="c num">${r.avgRound ?? '–'}</td>
+      ${degens.map((d) => `<td class="c num st-heat ${S.statsDegen === d ? 'hl' : ''}" style="${heat(r.by[d], max[d])}">${r.by[d] || ''}</td>`).join('')}
+      ${st.years.map((y) => `<td class="c num ${y === Number(S.config.season) ? 'st-cur' : ''}">${r.years[y] || ''}</td>`).join('')}
+      <td class="c num">${r.wins || ''}</td>
+    </tr>`).join('') || `<tr><td colspan="${7 + degens.length + st.years.length}" class="empty">No golfers match.</td></tr>`;
+  const more = show.length < rows.length ? `<button class="btn" type="button" id="statsMore">Show all ${rows.length} golfers</button>` : '';
+  return { html, more, count: rows.length };
+}
+
+function renderStats() {
+  const st = draftStats();
+  const degens = S.config.degens;
+  const top = [...st.rows].sort((a, b) => b.total - a.total)[0];
+  const pair = st.pairs[0];
+  const season = st.season;
+  const out = statsRowsHtml(st);
+  const sort = S.statsSort || 'total';
+  const yrs = st.years;
+  const firstYear = yrs[yrs.length - 1], lastYear = yrs[0];
+
+  let html = `<div class="pots">
+    <div class="pot"><div class="lbl">Picks tracked</div><div class="amt num">${st.totalPicks.toLocaleString()}</div><div class="who">${firstYear}–${lastYear}</div></div>
+    <div class="pot"><div class="lbl">Golfers drafted</div><div class="amt num">${st.rows.length}</div></div>
+    <div class="pot"><div class="lbl">Most drafted</div><div class="amt" style="font-size:17px">${esc(top.golfer)}</div><div class="who">${top.total} times · avg round ${top.avgRound}</div></div>
+    <div class="pot"><div class="lbl">Biggest crush</div><div class="amt" style="font-size:17px">${degenTag(pair.degen)} ${esc(pair.golfer)}</div><div class="who">${pair.n} times · ${Math.round(pair.share * 100)}% of his picks</div></div>
+  </div>`;
+
+  // Golfer table
+  html += `<section class="card" id="statsCard" style="${S.statsHoldH ? `min-height:${S.statsHoldH}px` : ''}">
+    <div class="card-h"><h2>Golfer Draft History</h2><span class="right faint" style="font-size:12px">${firstYear}–${lastYear}</span></div>
+    <div class="filters">${[['all', 'All'], ...degens.map((d) => [d, d])].map(([k, l]) => `<button type="button" data-sdeg="${k}" aria-pressed="${(S.statsDegen || 'all') === k}">${esc(l)}</button>`).join('')}</div>
+    <div class="search st-controls">
+      <input id="statsSearch" type="search" placeholder="Search golfers" value="${esc(S.statsQuery || '')}" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Search golfers">
+      <select id="statsSort" aria-label="Sort by">
+        <option value="total" ${sort === 'total' ? 'selected' : ''}>${S.statsDegen && S.statsDegen !== 'all' ? `Most by ${esc(S.statsDegen)}` : 'Most drafted'}</option>
+        <option value="avg" ${sort === 'avg' ? 'selected' : ''}>Earliest avg round</option>
+        ${yrs.map((y) => `<option value="y${y}" ${sort === `y${y}` ? 'selected' : ''}>Most in ${y}</option>`).join('')}
+        <option value="wins" ${sort === 'wins' ? 'selected' : ''}>Wins for Degens</option>
+        <option value="name" ${sort === 'name' ? 'selected' : ''}>A–Z</option>
+      </select>
+    </div>
+    <div class="scroll"><table class="stats-table">
+      <thead><tr><th>#</th><th class="sticky-col">Golfer</th><th class="c">Total</th><th class="c" title="Average draft round">Avg Rd</th>
+        ${degens.map((d) => `<th class="c ${S.statsDegen === d ? 'hl' : ''}">${d}</th>`).join('')}
+        ${yrs.map((y) => `<th class="c">${y}</th>`).join('')}<th class="c" title="Tournaments won while drafted (tracked in the app)">Wins</th></tr></thead>
+      <tbody id="statsRows">${out.html}</tbody>
+    </table></div>
+    <div class="st-more" id="statsMoreWrap">${out.more}</div>
+    <div class="note">${firstYear}–2026 counts come from the league's draft spreadsheet; picks made in the app are added automatically, by tournament year. <b>Wins</b> = tournaments a golfer won while drafted, tracked from the ${season.year} season.</div>
+  </section>`;
+
+  // Degen profiles + top pairs
+  html += `<section class="card"><div class="card-h"><h2>Degen Profiles</h2><span class="right faint" style="font-size:12px">All years</span></div>
+    <div class="profiles">${st.profiles.map((p) => `<div class="profile ${p.degen === S.me ? 'mine' : ''}">
+      <div class="pf-h">${degenTag(p.degen)}<span class="pf-n"><b>${p.picks}</b> picks · <b>${p.unique}</b> golfers</span></div>
+      <ol class="pf-fav">${p.favorites.map((f, i) => `<li><span class="pf-i">${i + 1}.</span><span class="pf-g">${esc(f.golfer)}</span><b class="num">×${f.n}</b></li>`).join('')}</ol>
+    </div>`).join('')}</div>
+  </section>
+  <section class="card"><div class="card-h"><h2>Most Loyal Pairings</h2></div>
+    <table class="pairs"><tbody>${st.pairs.map((p, i) => `<tr class="${p.degen === S.me ? 'me' : ''}"><td class="rank num">${i + 1}</td><td>${degenTag(p.degen)}</td><td>${esc(p.golfer)}</td><td class="r num"><b>${p.n}</b> <span class="faint">· ${Math.round(p.share * 100)}% of his picks</span></td></tr>`).join('')}</tbody></table>
+  </section>`;
+
+  // Season tracker
+  const anyPicks = season.degens.some((d) => d.picks);
+  html += `<section class="card"><div class="card-h"><h2>${season.year} Season Draft Tracker</h2></div>
+    ${anyPicks ? `<div class="scroll"><table class="season-table">
+      <thead><tr><th class="sticky-col">Degen</th><th class="c">Picks</th><th class="c" title="First-round picks">Rd 1</th><th class="c">Wins</th><th class="c">FRLs</th><th class="c" title="Average draft round of winning picks">Avg win rd</th></tr></thead>
+      <tbody>${[...season.degens].sort((a, b) => b.wins - a.wins || b.frls - a.frls || a.degen.localeCompare(b.degen)).map((d) => `<tr class="${d.degen === S.me ? 'me' : ''}"><td class="sticky-col">${degenTag(d.degen)}</td><td class="c num">${d.picks}</td><td class="c num">${d.firstRound}</td><td class="c num"><b>${d.wins}</b></td><td class="c num">${d.frls}</td><td class="c num">${d.avgWinRound ?? '–'}</td></tr>`).join('')}</tbody>
+    </table></div>
+    ${season.winning.length ? `<div class="card-b"><div class="tv-apps-h" style="margin-top:0">Winning picks</div>${season.winning.map((w) => `<div class="win-row"><span class="win-t">${esc(w.tournament)}</span><span>${esc(w.golfer)}</span>${degenTag(w.degen)}<span class="faint num">Rd ${w.round} · pick ${w.pick}</span></div>`).join('')}</div>` : ''}`
+    : `<div class="empty">Fills in automatically as the ${season.year} season is drafted and played.</div>`}
+  </section>`;
+  return html;
+}
+
 // ───────────────────────── ADMIN VIEW ─────────────────────────
 function renderAdmin() {
   if (!S.adminPin) {
@@ -1007,7 +1115,7 @@ function render() {
   renderTabs();
   const view = $('#view');
   const focusId = document.activeElement && document.activeElement.id;
-  const caret = focusId === 'draftSearch' || focusId === 'lbSearch' ? document.activeElement.selectionStart : null;
+  const caret = focusId === 'draftSearch' || focusId === 'lbSearch' || focusId === 'statsSearch' ? document.activeElement.selectionStart : null;
   const scrollPlayers = $('.players') ? $('.players').scrollTop : 0;
   const pageY = window.scrollY;
   S._season = null;
@@ -1017,10 +1125,10 @@ function render() {
     .map((el) => [el.id, el.type === 'checkbox' ? el.checked : el.value]);
   S.skipDirty = false;
   document.documentElement.classList.toggle('overlay-open', !!(S.teamsExpanded || S.card || S.watch) && S.route.tab === 'week');
-  view.innerHTML = S.route.tab === 'money' ? renderMoney() : S.route.tab === 'schedule' ? renderSchedule() : S.route.tab === 'admin' ? renderAdmin() : renderWeek();
+  view.innerHTML = S.route.tab === 'money' ? renderMoney() : S.route.tab === 'schedule' ? renderSchedule() : S.route.tab === 'stats' ? renderStats() : S.route.tab === 'admin' ? renderAdmin() : renderWeek();
   for (const [id, v] of dirty) {
     const el = document.getElementById(id);
-    if (!el || id === 'draftSearch' || id === 'lbSearch') continue;
+    if (!el || id === 'draftSearch' || id === 'lbSearch' || id === 'statsSearch') continue;
     if (el.type === 'checkbox') el.checked = v; else el.value = v;
   }
   if (focusId && $(`#${focusId}`)) { const el = $(`#${focusId}`); el.focus({ preventScroll: true }); if (caret != null) el.setSelectionRange(caret, caret); }
@@ -1045,6 +1153,8 @@ document.addEventListener('click', async (e) => {
   if (el.dataset.week && el.matches('.arrow')) return go(`#/week/${el.dataset.week}`);
   if (el.matches('tr[data-week]')) return go(`#/week/${el.dataset.week}`);
   if (el.dataset.lbf) { S.lbFilter = el.dataset.lbf; return render(); }
+  if (el.dataset.sdeg) { S.statsDegen = el.dataset.sdeg; S.statsAll = false; return render(); }
+  if (el.id === 'statsMore') { S.statsAll = true; const tb = $('#statsRows'); if (tb) { const st = draftStats(); tb.innerHTML = statsRowsHtml(st).html; el.remove(); } return; }
   if (el.id === 'teamsExpand') { S.teamsExpanded = true; return render(); }
   if (el.id === 'teamsClose') { S.teamsExpanded = false; return render(); }
   if (el.id === 'refreshLb') { const w0 = S.route.week; S.lbLoading[w0] = false; const p = loadLb(w0, true); render(); await p; if (S.lb[w0]) S.lb[w0]._fetchedAt = Date.now(); toast('Leaderboard refreshed'); return render(); }
@@ -1165,6 +1275,18 @@ document.addEventListener('input', (e) => {
     S.msDraft[S.adminWeek] = [...document.querySelectorAll('[data-ms]')].map((i) => i.value);
   }
   if (e.target.id === 'draftSearch') { S.draftSearch = e.target.value; render(); }
+  if (e.target.id === 'statsSearch') {
+    // Redraw only the table rows so the page doesn't jump while typing.
+    S.statsQuery = e.target.value;
+    const card = $('#statsCard');
+    if (e.target.value && !S.statsHoldH && card) S.statsHoldH = card.offsetHeight;
+    if (!e.target.value) S.statsHoldH = 0;
+    if (card) card.style.minHeight = S.statsHoldH ? `${S.statsHoldH}px` : '';
+    const st = draftStats(), out = statsRowsHtml(st), tb = $('#statsRows'), more = $('#statsMoreWrap');
+    if (tb) tb.innerHTML = out.html;
+    if (more) more.innerHTML = out.more;
+    return;
+  }
   if (e.target.id === 'lbSearch') {
     // Hold the leaderboard at its full height while searching so the page never jumps up,
     // and redraw only the rows (not the whole page) on each letter.
@@ -1180,6 +1302,7 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', async (e) => {
   const el = e.target;
   if (el.id === 'weekSelect') return go(`#/week/${el.value}`);
+  if (el.id === 'statsSort') { S.statsSort = el.value; return render(); }
   if (el.id === 'showTaken') { S.showTaken = el.checked; return render(); }
   if (el.id === 'adminWeek') { S.adminWeek = Number(el.value); S.skipDirty = true; return render(); }
   if (el.id === 'ordersFile' || el.id === 'schedFile') {
