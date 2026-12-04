@@ -639,3 +639,6 @@ tr.cut-line span { font-size: 11px; font-weight: 800; letter-spacing: .4px; text
 .pw-table .pw-g { font-weight: 600; }
 .pw-table td.empty { text-align: center; padding: 18px; }
 @media (max-width: 380px) { .pw-table th, .pw-table td { padding-left: 4px; padding-right: 4px; font-size: 12.5px; } }
+/* Stats: a folded card shows only its title and chevron (no side notes) */
+.card.collapsed[data-collapse^="st-"] > .card-h > :not(h2):not(.collapse-btn) { display: none; }
+.card.collapsed[data-collapse^="st-"] > .card-h > .collapse-btn { margin-left: auto; }
