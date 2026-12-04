@@ -854,12 +854,30 @@ export function draftRowForYear(r, year) {
   };
 }
 
-// A Degen's average draft round for a golfer, in one year or across all years.
-export function degenAvgRound(r, degen, year) {
+// Average draft round for a golfer by one or more Degens, in some years ('all'/empty = every year).
+export function degenAvgRound(r, degens, years) {
+  const ds = [].concat(degens);
+  const ys = !years || years === 'all' ? null : [].concat(years).map(String);
   let sum = 0, n = 0;
   for (const [y, b] of Object.entries(r.yb || {})) {
-    if (year && year !== 'all' && String(y) !== String(year)) continue;
-    sum += (b.rs && b.rs[degen]) || 0; n += (b.rn && b.rn[degen]) || 0;
+    if (ys && ys.length && !ys.includes(String(y))) continue;
+    for (const d of ds) { sum += (b.rs && b.rs[d]) || 0; n += (b.rn && b.rn[d]) || 0; }
   }
   return n ? Math.round((sum / n) * 10) / 10 : null;
+}
+
+// One golfer-row as seen for several years combined (empty = every year).
+export function draftRowForYears(r, years) {
+  const ys = [].concat(years || []).map(String);
+  if (!ys.length) return r;
+  if (ys.length === 1) return draftRowForYear(r, ys[0]);
+  const by = Object.fromEntries(Object.keys(r.by).map((d) => [d, 0]));
+  let total = 0, rs = 0, rn = 0, wins = 0;
+  for (const y of ys) {
+    total += (r.years && r.years[y]) || 0;
+    wins += (r.winsBy && r.winsBy[y]) || 0;
+    const b = r.yb && r.yb[y];
+    if (b) { for (const d of Object.keys(by)) by[d] += b.by[d] || 0; rs += b.roundSum || 0; rn += b.roundN || 0; }
+  }
+  return { ...r, total, by, avgRound: rn ? Math.round((rs / rn) * 10) / 10 : null, wins };
 }

@@ -864,29 +864,34 @@ function winnersByYear(st) {
 }
 const STATS_PAGE = 40;
 
-// What each cell shows. With a Degen picked, counts are only that Degen's picks (and wins);
-// with a year picked, only that year's. Totals across Degens show only under "All".
+// Filters are multi-select: empty list = all. With Degens picked, counts, wins and Avg Rd cover only
+// those Degens' picks; with years picked, only those years. Totals across all Degens show only under "All".
 function statsSel() {
-  return { d: S.statsDegen && S.statsDegen !== 'all' ? S.statsDegen : null, y: S.statsYear && S.statsYear !== 'all' ? S.statsYear : null };
+  const ds = (S.statsDegens || []).filter((d) => S.config.degens.includes(d));
+  const ys = (S.statsYears || []).map(String);
+  return { ds: ds.length ? ds : null, ys: ys.length ? ys : null, cs: (S.statsCountries || []).length ? S.statsCountries : null };
 }
 // A golfer's country code: our checked list first, then ESPN's country from app picks.
 function golferCountry(r) {
   return GOLFER_COUNTRY[r.golfer] || countryCode(r.espnCountry) || (r.inHistory ? HISTORY_DEFAULT_COUNTRY : null);
 }
 function countryFlag(code) { return code ? flagImg(flagUrl(code), COUNTRIES[code] ? COUNTRIES[code][0] : code) : ''; }
-function statsAvg(r) { const { d, y } = statsSel(); return d ? L.degenAvgRound(r, d, y) : r.avgRound; }
-function statsPicks(r) { const { d } = statsSel(); return d ? r.by[d] || 0 : r.total; }
-function statsYearVal(r, y) { const { d } = statsSel(); return d ? (r.yb && r.yb[y] && r.yb[y].by[d]) || 0 : (r.years[y] || 0); }
+function statsAvg(r) { const { ds, ys } = statsSel(); return ds ? L.degenAvgRound(r, ds, ys) : r.avgRound; }
+function statsPicks(r) { const { ds } = statsSel(); return ds ? ds.reduce((a, d) => a + (r.by[d] || 0), 0) : r.total; }
+function statsYearVal(r, y) {
+  const { ds } = statsSel();
+  return ds ? ds.reduce((a, d) => a + ((r.yb && r.yb[y] && r.yb[y].by[d]) || 0), 0) : (r.years[y] || 0);
+}
 function statsWins(r) {
-  const { d, y } = statsSel();
-  if (!d) return r.wins;
-  return Object.entries(r.winsYD || {}).reduce((a, [yy, m]) => a + (!y || String(yy) === y ? m[d] || 0 : 0), 0);
+  const { ds, ys } = statsSel();
+  if (!ds) return r.wins;
+  return Object.entries(r.winsYD || {}).reduce((a, [yy, m]) => a + (!ys || ys.includes(String(yy)) ? ds.reduce((x, d) => x + (m[d] || 0), 0) : 0), 0);
 }
 
 function statsRowsFiltered(st) {
   const q = L.nameKey(S.statsQuery || '');
-  const c = S.statsCountry && S.statsCountry !== 'all' ? S.statsCountry : null;
-  let rows = statsYearRows(st).filter((r) => statsPicks(r) > 0 && (!c || golferCountry(r) === c) && (!q || r.key.includes(q)));
+  const { cs } = statsSel();
+  let rows = statsYearRows(st).filter((r) => statsPicks(r) > 0 && (!cs || cs.includes(golferCountry(r))) && (!q || r.key.includes(q)));
   const sort = S.statsSort || 'total';
   const byName = (a, b) => a.golfer.localeCompare(b.golfer);
   // Natural direction: most-first for counts, A–Z for names, earliest-first for avg round. Tapping a header again flips it.
@@ -921,8 +926,9 @@ function statsHeadHtml(st) {
     const arrow = on ? `<span class="st-arrow">${(key === 'name' || key === 'avg') !== !!S.statsFlip ? '▲' : '▼'}</span>` : '';
     return `<th class="${cls} st-sort ${on ? 'on' : ''}" data-ssort="${key}" ${title ? `title="${title}"` : ''} aria-sort="${on ? 'ascending' : 'none'}">${label}${arrow}</th>`;
   };
-  const { d } = statsSel();
-  return `<tr><th>#</th>${th('name', 'Golfer', 'sticky-col')}${th('total', d || 'Total', 'c', d ? `Times drafted by ${d}` : 'Times drafted')}${th('avg', 'Avg Rd', 'c', d ? `${d}'s average draft round` : 'Average draft round')}
+  const { ds } = statsSel();
+  const who = ds ? ds.join(' + ') : '';
+  return `<tr><th>#</th>${th('name', 'Golfer', 'sticky-col')}${th('total', ds && ds.length === 1 ? ds[0] : 'Total', 'c', ds ? `Times drafted by ${who}` : 'Times drafted')}${th('avg', 'Avg Rd', 'c', ds ? `Average draft round (${who})` : 'Average draft round')}
     ${statsDegenCols().map((d) => th(`d${d}`, d)).join('')}
     ${statsYearCols(st).map((y) => th(`y${y}`, y)).join('')}${th('wins', 'Wins', 'c', 'Tournaments won while drafted')}</tr>`;
 }
@@ -930,28 +936,33 @@ function statsHeadHtml(st) {
 function statsCountryChips(st) {
   const n = {};
   for (const r of statsYearRows(st)) if (statsPicks(r) > 0) { const c = golferCountry(r); if (c) n[c] = (n[c] || 0) + 1; }
-  const cur = S.statsCountry || 'all';
+  const cur = S.statsCountries || [];
   const list = Object.keys(n).sort((a, b) => n[b] - n[a] || a.localeCompare(b));
-  if (cur !== 'all' && !list.includes(cur)) list.unshift(cur);
-  return `<div class="filters st-countries"><button type="button" data-scountry="all" aria-pressed="${cur === 'all'}">All countries</button>${list.map((c) => `<button type="button" data-scountry="${c}" aria-pressed="${cur === c}" title="${esc((COUNTRIES[c] || [c])[0])}">${countryFlag(c)}${esc(c)}</button>`).join('')}</div>`;
+  for (const c of cur) if (!list.includes(c)) list.unshift(c);
+  return `<div class="filters st-countries"><button type="button" data-scountry="all" aria-pressed="${!cur.length}">All countries</button>${list.map((c) => `<button type="button" data-scountry="${c}" aria-pressed="${cur.includes(c)}" title="${esc((COUNTRIES[c] || [c])[0])}">${countryFlag(c)}${esc(c)}</button>`).join('')}</div>`;
 }
 // Header tiles follow the table's filters: Degen chip, search, and a year picked in the sort menu.
 // Columns shown: only the selected Degen / year when a chip is picked.
 // A picked Degen/year folds into the first count column, so its own column is hidden.
-function statsDegenCols() { return statsSel().d ? [] : S.config.degens; }
-function statsYearCols(st) { return statsSel().y ? [] : st.years; }
+// One picked Degen folds into the Total column; several picked show just those Degens' columns.
+function statsDegenCols() { const { ds } = statsSel(); return !ds ? S.config.degens : ds.length > 1 ? S.config.degens.filter((d) => ds.includes(d)) : []; }
+// Years aren't table columns; the year chips filter the counts instead.
+function statsYearCols() { return []; }
+function statsSpan(st) {
+  const { ys } = statsSel(), yrs = st.years;
+  return ys ? [...ys].sort().join(', ') : `${yrs[yrs.length - 1]}–${yrs[0]}`;
+}
 // Every golfer row as seen for the selected year chip.
 function statsYearRows(st) {
-  const y = S.statsYear || 'all';
-  return y === 'all' ? st.rows : st.rows.map((r) => L.draftRowForYear(r, y));
+  const { ys } = statsSel();
+  return !ys ? st.rows : st.rows.map((r) => L.draftRowForYears(r, ys));
 }
 function statsTilesHtml(st, rows) {
-  const { d } = statsSel();
+  const { ds, cs } = statsSel();
   const picks = rows.reduce((a, row) => a + statsPicks(row), 0);
   const golfers = rows.filter((row) => statsPicks(row) > 0).length;
-  const yrs = st.years;
-  const span = S.statsYear && S.statsYear !== 'all' ? S.statsYear : `${yrs[yrs.length - 1]}–${yrs[0]}`;
-  const who = [d, span, S.statsCountry && S.statsCountry !== 'all' ? (COUNTRIES[S.statsCountry] || [S.statsCountry])[0] : '', S.statsQuery ? `“${esc(S.statsQuery)}”` : ''].filter(Boolean).join(' · ');
+  const ctry = !cs ? '' : cs.length > 2 ? `${cs.length} countries` : cs.map((c) => (COUNTRIES[c] || [c])[0]).join(', ');
+  const who = [ds ? ds.join(' + ') : '', statsSpan(st), ctry, S.statsQuery ? `“${esc(S.statsQuery)}”` : ''].filter(Boolean).join(' · ');
   return `<div class="pot"><div class="lbl">Picks tracked</div><div class="amt num">${picks.toLocaleString()}</div><div class="who">${who}</div></div>
     <div class="pot"><div class="lbl">Golfers drafted</div><div class="amt num">${golfers}</div><div class="who">${who}</div></div>`;
 }
@@ -963,7 +974,7 @@ function statsRowsHtml(st) {
   const max = Object.fromEntries(degens.map((d) => [d, Math.max(1, ...all.map((r) => r.by[d]))]));
   const show = S.statsAll || S.statsQuery ? rows : rows.slice(0, STATS_PAGE);
   const heat = (n, m) => (n ? `background:rgba(11,79,156,${(0.08 + 0.55 * (n / m)).toFixed(2)});${n / m > 0.55 ? 'color:#fff;' : ''}` : '');
-  const dSel = statsSel().d;
+  const dsel = statsSel().ds, dSel = dsel && dsel.length === 1 ? dsel[0] : null;
   const html = show.map((r, i) => `<tr>
       <td class="num faint">${i + 1}</td>
       <td class="sticky-col st-golfer">${countryFlag(golferCountry(r))}${esc(r.golfer)}</td>
@@ -990,9 +1001,9 @@ function renderStats() {
 
   // Golfer table
   html += `<section class="card" id="statsCard" style="${S.statsHoldH ? `min-height:${S.statsHoldH}px` : ''}">
-    <div class="card-h"><h2>Golfer Draft History</h2><span class="right faint" style="font-size:12px">${S.statsYear && S.statsYear !== 'all' ? S.statsYear : `${firstYear}–${lastYear}`}</span></div>
-    <div class="filters">${[['all', 'All'], ...degens.map((d) => [d, d])].map(([k, l]) => `<button type="button" data-sdeg="${k}" aria-pressed="${(S.statsDegen || 'all') === k}">${esc(l)}</button>`).join('')}</div>
-    <div class="filters st-years">${[['all', 'All years'], ...[...yrs].sort((a, b) => a - b).map((y) => [String(y), String(y)])].map(([k, l]) => `<button type="button" data-syear="${k}" aria-pressed="${(S.statsYear || 'all') === k}">${l}</button>`).join('')}</div>
+    <div class="card-h"><h2>Golfer Draft History</h2><span class="right faint" style="font-size:12px">${statsSpan(st)}</span></div>
+    <div class="filters">${[['all', 'All'], ...degens.map((d) => [d, d])].map(([k, l]) => `<button type="button" data-sdeg="${k}" aria-pressed="${k === 'all' ? !(S.statsDegens || []).length : (S.statsDegens || []).includes(k)}">${esc(l)}</button>`).join('')}</div>
+    <div class="filters st-years">${[['all', 'All years'], ...[...yrs].sort((a, b) => a - b).map((y) => [String(y), String(y)])].map(([k, l]) => `<button type="button" data-syear="${k}" aria-pressed="${k === 'all' ? !(S.statsYears || []).length : (S.statsYears || []).includes(k)}">${l}</button>`).join('')}</div>
     ${statsCountryChips(st)}
     <div class="search st-controls">
       <input id="statsSearch" type="search" placeholder="Search golfers" value="${esc(S.statsQuery || '')}" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Search golfers">
@@ -1254,19 +1265,16 @@ document.addEventListener('click', async (e) => {
   if (el.dataset.week && el.matches('.arrow')) return go(`#/week/${el.dataset.week}`);
   if (el.matches('tr[data-week]')) return go(`#/week/${el.dataset.week}`);
   if (el.dataset.lbf) { S.lbFilter = el.dataset.lbf; return render(); }
-  if (el.dataset.sdeg) {
-    S.statsDegen = el.dataset.sdeg; S.statsAll = false;
-    const s0 = S.statsSort || 'total';
-    if (s0.startsWith('d')) { S.statsSort = 'total'; S.statsFlip = false; }
-    return render();
-  }
-  if (el.dataset.scountry) { S.statsCountry = el.dataset.scountry; S.statsAll = false; return render(); }
-  if (el.dataset.syear) {
-    S.statsYear = el.dataset.syear; S.statsAll = false;
-    // Don't keep sorting by a year column that's now hidden.
-    if ((S.statsSort || '').startsWith('y') && S.statsYear !== 'all') { S.statsSort = 'total'; S.statsFlip = false; }
-    return render();
-  }
+  // Multi-select chips: tap to add/remove; "All" clears.
+  const toggle = (list, k) => (k === 'all' ? [] : (list || []).includes(k) ? list.filter((x) => x !== k) : [...(list || []), k]);
+  const keepSort = () => {
+    // Don't keep sorting by a column that's now hidden.
+    const s0 = S.statsSort || 'total', st = draftStats();
+    if ((s0.startsWith('d') && !statsDegenCols().includes(s0.slice(1))) || (s0.startsWith('y') && !statsYearCols(st).map(String).includes(s0.slice(1)))) { S.statsSort = 'total'; S.statsFlip = false; }
+  };
+  if (el.dataset.sdeg) { S.statsDegens = toggle(S.statsDegens, el.dataset.sdeg); S.statsAll = false; keepSort(); return render(); }
+  if (el.dataset.syear) { S.statsYears = toggle(S.statsYears, el.dataset.syear); S.statsAll = false; keepSort(); return render(); }
+  if (el.dataset.scountry) { S.statsCountries = toggle(S.statsCountries, el.dataset.scountry); S.statsAll = false; return render(); }
   if (el.dataset.ssort) {
     const k = el.dataset.ssort;
     S.statsFlip = (S.statsSort || 'total') === k ? !S.statsFlip : false;

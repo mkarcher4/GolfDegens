@@ -421,3 +421,13 @@ test('golfer nationality map', async () => {
   assert.equal(C.countryCode('Northern Ireland'), 'NIR');
   assert.match(C.flagUrl('NIR'), /gb-nir\.svg$/);
 });
+
+test('multi-year rows and multi-Degen average round', async () => {
+  const H = await import('../js/draft-history.js');
+  const s = L.buildDraftStats(H.default, schedule, {}, cfg.degens, 2027, H.HISTORY_WINS);
+  const cy = s.rows.find((r) => r.golfer === 'Cameron Young');
+  const v = L.draftRowForYears(cy, ['2024', '2025']);
+  assert.deepEqual([v.total, v.by.CC, v.wins], [45, 24, 1]);
+  assert.equal(L.degenAvgRound(cy, ['CC', 'MK'], ['2024', '2025']), Math.round(((26 + 67 + 3 + 10) / 29) * 10) / 10);
+  assert.equal(L.draftRowForYears(cy, []), cy);
+});
