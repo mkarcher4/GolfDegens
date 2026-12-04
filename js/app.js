@@ -1,5 +1,5 @@
 import * as L from './league.js';
-import draftHistory, { HISTORY_WINS, SEASON_RECORDS } from './draft-history.js';
+import draftHistory, { HISTORY_WINS, HISTORY_EXTRA_PICKS, SEASON_RECORDS } from './draft-history.js';
 import { COUNTRIES, GOLFER_COUNTRY, HISTORY_DEFAULT_COUNTRY, countryCode, flagUrl } from './golfer-countries.js';
 
 // ───────────────────────── State ─────────────────────────
@@ -922,7 +922,7 @@ function renderSchedule() {
 
 // ───────────────────────── STATS VIEW ─────────────────────────
 function draftStats() {
-  return L.buildDraftStats(draftHistory, S.tournaments, S.weeks, S.config.degens, Number(S.config.season) || 2027, HISTORY_WINS);
+  return L.buildDraftStats(draftHistory, S.tournaments, S.weeks, S.config.degens, Number(S.config.season) || 2027, HISTORY_WINS, HISTORY_EXTRA_PICKS);
 }
 // Each app year's wins/FRLs/winnings, merged with the sheet seasons.
 function seasonRecordStats() {

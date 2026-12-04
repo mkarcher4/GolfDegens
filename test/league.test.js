@@ -364,7 +364,7 @@ test('history wins credited to golfers; season records merge history + live', as
   assert.equal(by('Shane Lowry').wins, 1);
   assert.equal(by('Matt Fitzpatrick').wins, 2);
   assert.equal(by('Alex Fitzpatrick').wins, 0);
-  assert.equal(s.rows.reduce((a, r) => a + r.wins, 0), 70);
+  assert.equal(s.rows.reduce((a, r) => a + r.wins, 0), 71);   // incl. Koivun, 3M 2026 (JR)
   const rec = L.seasonRecords(H.SEASON_RECORDS, { 2027: { MK: { wins: 1, frls: 0, winnings: 75 } } }, cfg.degens);
   assert.deepEqual(rec.years, [2024, 2025, 2026, 2027]);
   const mk = rec.rows.find((r) => r.degen === 'MK');
@@ -523,4 +523,15 @@ test('HIO fund: aces found on the cards pay $round from each other Degen', () =>
   const s3 = L.computeSeason([phx], { 4: { ...rec, picks: [{ degen: 'MK', dfl: true, golfer: { name: 'A' } }, rec.picks[1]] } }, cfg);
   assert.equal(s3.hioFund.count, 0);
   assert.equal(s3.standings.find((r) => r.degen === 'MK').hios, 0);
+});
+
+test('extra picks the sheet missed: Koivun 3M 2026 counts for JR without changing average rounds', async () => {
+  const H = await import('../js/draft-history.js');
+  const s = L.buildDraftStats(H.default, schedule, {}, cfg.degens, 2027, H.HISTORY_WINS, H.HISTORY_EXTRA_PICKS);
+  const r = s.rows.find((x) => x.golfer === 'Jackson Koivun');
+  assert.equal(r.by.JR, 1);
+  assert.equal(r.total, 8);
+  assert.deepEqual(r.winsYD['2026'], { JR: 1 });
+  assert.equal(L.degenAvgRound(r, ['JR']), null);
+  assert.equal(L.degenAvgRound(r, ['CC']), 4.8);
 });

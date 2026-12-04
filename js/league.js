@@ -772,7 +772,7 @@ export function windowLive(w, todayISO, nowMinutes) {
 
 // ───────────────────────── Draft stats ─────────────────────────
 // History (2024–2026 spreadsheet totals) + every pick made in the app, counted by tournament year.
-export function buildDraftStats(history, tournaments, records, degens, season, historyWins = []) {
+export function buildDraftStats(history, tournaments, records, degens, season, historyWins = [], extraPicks = []) {
   const rows = new Map();
   const yearSet = new Set();
   const zeros = () => Object.fromEntries(degens.map((d) => [d, 0]));
@@ -798,6 +798,14 @@ export function buildDraftStats(history, tournaments, records, degens, season, h
     }
     r.inHistory = true;
     rows.set(r.key, r);
+  }
+  // Picks the spreadsheet missed: add to the counts only (round unknown, so averages are untouched).
+  for (const x of extraPicks || []) {
+    const k = nameKey(x.golfer);
+    if (!rows.has(k)) { const r = blank(x.golfer); r.inHistory = true; rows.set(k, r); }
+    const r = rows.get(k), y = String(x.season);
+    r.total++; r.by[x.degen] = (r.by[x.degen] || 0) + 1; r.years[y] = (r.years[y] || 0) + 1; yearSet.add(Number(y));
+    ybFor(r, y).by[x.degen]++;
   }
   for (const w of historyWins) {
     for (const g of w.golfers || []) { const r = rows.get(nameKey(g)); if (r) { r.wins++; r.winsBy[w.season] = (r.winsBy[w.season] || 0) + 1; addWinYD(r, w.season, w.degen); } }

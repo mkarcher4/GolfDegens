@@ -298,13 +298,19 @@ export const HISTORY_WINS = [
   {"season": 2026, "tournament": "Travelers Championship", "degen": "MM", "golfers": ["Viktor Hovland"]},
   {"season": 2026, "tournament": "Genesis Scottish Open", "degen": "GW", "golfers": ["Tom Kim"]},
   {"season": 2026, "tournament": "The Open", "degen": "GW", "golfers": ["Ryan Fox"]},
-  {"season": 2026, "tournament": "3M Open", "degen": "JR", "golfers": [], "note": "Jackson Koivun"},
+  {"season": 2026, "tournament": "3M Open", "degen": "JR", "golfers": ["Jackson Koivun"]},
   {"season": 2026, "tournament": "Wyndham Championship", "degen": "MK", "golfers": ["Michael Brennan"]},
   {"season": 2026, "tournament": "FedEx St. Jude Championship", "degen": "GW", "golfers": ["Scottie Scheffler"]},
   {"season": 2026, "tournament": "BMW Championship", "degen": "MK", "golfers": ["Wyndham Clark"]}
 ];
 
 // Season totals from the S3/S4/S5 Leaderboard tabs (include team events like the Ryder Cup and TGL).
+// Picks the draft spreadsheet missed (no draft tab for that week). The round isn't known,
+// so they count toward picks and wins but not toward anyone's average round.
+export const HISTORY_EXTRA_PICKS = [
+  { season: 2026, tournament: '3M Open', degen: 'JR', golfer: 'Jackson Koivun' },
+];
+
 export const SEASON_RECORDS = {
   2024: { MK: { wins: 7, frls: 2, winnings: 800 }, MM: { wins: 6, frls: 3, winnings: 760 }, CC: { wins: 5, frls: 3, winnings: 620 }, GW: { wins: 3, frls: 6, winnings: 475 }, JS: { wins: 3, frls: 2, winnings: 385 }, JR: { wins: 2, frls: 4, winnings: 350 }, Undrafted: { wins: 8, frls: 8, winnings: 930 } },
   2025: { GW: { wins: 6, frls: 2, winnings: 900 }, CC: { wins: 7, frls: 1, winnings: 800 }, JR: { wins: 4, frls: 4, winnings: 535 }, MM: { wins: 4, frls: 1, winnings: 500 }, MK: { wins: 3, frls: 1, winnings: 430 }, JS: { wins: 3, frls: 0, winnings: 325 }, Undrafted: { wins: 6, frls: 7, winnings: 900 } },
