@@ -652,7 +652,7 @@ function renderMMGW(ds, lb) {
 function renderFrlCard(ds, sw, res, players, own) {
   if (sw.noFrl) {
     return `<section class="card"><div class="card-h"><h2>First Round Leader</h2></div><div class="card-b">
-      <div class="muted">${ds.t.multiCourse ? `This tournament is played on more than one course (${esc(ds.t.course)}), so there's` : 'There\'s'} no first-round leader pot this week. The $${sw.frlStake}/Degen FRL pot carries to the next tournament unchanged.</div>
+      <div class="muted">No FRL this week</div>
     </div></section>`;
   }
   const r1 = players.filter((p) => p.rounds && p.rounds[0] && p.rounds[0].toPar != null);
