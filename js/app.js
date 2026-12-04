@@ -540,17 +540,37 @@ function renderScorecard(ds, own) {
 
 // ── How to Watch ──
 const TV_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 21h6M8 3l4 3 4-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-// Where each network/stream opens (its app on iPhone if installed, else the website).
+// Where each network opens. TV networks open the YouTube TV app; Peacock opens the Peacock app.
+// Each app is tried by its own link code first (the only thing that opens an app from a home-screen
+// web app — plain website links stay in the browser), then falls back to its website.
+const APPS = {
+  youtubetv: { label: 'YouTube TV', scheme: 'youtubetv://', web: 'https://tv.youtube.com/' },
+  peacock: { label: 'Peacock', scheme: 'peacock://', web: 'https://www.peacocktv.com/' },
+};
 const NETWORKS = [
-  [/golf\s*(channel|chnl)|^gc\b|^golf$/i, 'Golf Channel', 'https://www.golfchannel.com'],
-  [/peacock/i, 'Peacock', 'https://www.peacocktv.com'],
-  [/^nbc/i, 'NBC', 'https://www.nbc.com/live'],
-  [/espn\s*\+|espn plus|pga tour live/i, 'ESPN+', 'https://plus.espn.com'],
-  [/^espn/i, 'ESPN', 'https://www.espn.com/watch'],
-  [/paramount/i, 'Paramount+', 'https://www.paramountplus.com'],
-  [/^cbs/i, 'CBS', 'https://www.cbs.com/live-tv/stream'],
+  [/golf\s*(channel|chnl)|^gc\b|^golf$/i, 'Golf Channel', 'youtubetv'],
+  [/peacock/i, 'Peacock', 'peacock'],
+  [/^nbc/i, 'NBC', 'youtubetv'],
+  [/espn\s*\+|espn plus|pga tour live/i, 'ESPN+', null, 'https://plus.espn.com'],
+  [/^espn/i, 'ESPN', 'youtubetv'],
+  [/paramount/i, 'Paramount+', null, 'https://www.paramountplus.com'],
+  [/^cbs/i, 'CBS', 'youtubetv'],
 ];
-const networkInfo = (n) => { const hit = NETWORKS.find(([re]) => re.test(String(n).trim())); return hit ? { name: hit[1], url: hit[2] } : { name: String(n).trim(), url: null }; };
+const networkInfo = (n) => {
+  const hit = NETWORKS.find(([re]) => re.test(String(n).trim()));
+  if (!hit) return { name: String(n).trim(), app: null, url: null };
+  return { name: hit[1], app: hit[2] || null, url: hit[2] ? APPS[hit[2]].web : hit[3] };
+};
+function openApp(key) {
+  const a = APPS[key];
+  if (!a) return;
+  let left = false;
+  const gone = () => { left = true; };
+  document.addEventListener('visibilitychange', gone, { once: true });
+  window.addEventListener('pagehide', gone, { once: true });
+  window.location.href = a.scheme; // opens the app if installed
+  setTimeout(() => { if (!left && !document.hidden) window.location.href = a.web; }, 1500); // else its website
+}
 function etNow() {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map((p) => [p.type, p.value]));
   return { date: `${parts.year}-${parts.month}-${parts.day}`, minutes: Number(parts.hour) * 60 + Number(parts.minute) };
@@ -583,9 +603,11 @@ function renderWatch(ds) {
     body += `<div class="empty" style="padding:16px 8px">TV times for this tournament haven't been posted yet.${espnNets.length ? '' : '<br><span class="faint">Check back during tournament week.</span>'}</div>`;
   }
   if (nets.length) {
-    body += `<div class="tv-apps-h">Watch on</div><div class="tv-apps">${nets.map((n) => n.url
-      ? `<a class="tv-app" href="${n.url}" target="_blank" rel="noopener">${esc(n.name)}<span aria-hidden="true">↗</span></a>`
-      : `<span class="tv-app plain">${esc(n.name)}</span>`).join('')}</div>`;
+    body += `<div class="tv-apps-h">Watch on</div><div class="tv-apps">${nets.map((n) => n.app
+      ? `<button type="button" class="tv-app" data-app="${n.app}"><span class="tv-app-n">${esc(n.name)}<small>${esc(APPS[n.app].label)} app</small></span><span aria-hidden="true">↗</span></button>`
+      : n.url
+        ? `<a class="tv-app" href="${n.url}" target="_blank" rel="noopener"><span class="tv-app-n">${esc(n.name)}<small>website</small></span><span aria-hidden="true">↗</span></a>`
+        : `<span class="tv-app plain">${esc(n.name)}</span>`).join('')}</div>`;
   }
   return `<div class="sheet-backdrop" data-close-watch></div>
   <div class="sheet" role="dialog" aria-modal="true" aria-label="How to watch ${esc(t.name)}">
@@ -1002,6 +1024,8 @@ document.addEventListener('click', async (e) => {
   if (tap && !e.target.closest('button')) { openScorecard(tap.dataset.card, tap.dataset.round ? Number(tap.dataset.round) : null); return; }
   if (e.target.closest('[data-close-card]')) { S.card = null; return render(); }
   if (e.target.closest('#howToWatch')) { S.watch = true; return render(); }
+  const appBtn = e.target.closest('[data-app]');
+  if (appBtn) { openApp(appBtn.dataset.app); return; }
   if (e.target.closest('[data-close-watch]')) { S.watch = false; return render(); }
   const rt = e.target.closest('[data-card-round]');
   if (rt) { if (S.card) { S.card.round = Number(rt.dataset.cardRound); render(); } return; }

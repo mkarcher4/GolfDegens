@@ -445,3 +445,7 @@ td.has-frl { position: relative; }
 .tv-edit-row { display: grid; grid-template-columns: 1.2fr 1fr 1fr 1.6fr auto; gap: 6px; align-items: center; }
 .tv-edit-row select, .tv-edit-row input { width: 100%; min-width: 0; height: 36px; border: 1px solid var(--line); border-radius: 8px; padding: 0 8px; background: #fff; }
 @media (max-width: 600px) { .tv-edit-row { grid-template-columns: 1fr 1fr 1fr auto; } .tv-edit-row [data-tv="networks"] { grid-column: 1 / 4; } .tv-edit-row button { grid-row: 1; grid-column: 4; } }
+button.tv-app { border: 0; width: 100%; text-align: left; font: inherit; cursor: pointer; }
+.tv-app { height: 50px !important; }
+.tv-app-n { display: flex; flex-direction: column; line-height: 1.15; }
+.tv-app-n small { font-size: 11px; font-weight: 600; opacity: .7; }
