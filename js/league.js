@@ -742,7 +742,8 @@ export function buildDraftStats(history, tournaments, records, degens, season, h
   const rows = new Map();
   const yearSet = new Set();
   const zeros = () => Object.fromEntries(degens.map((d) => [d, 0]));
-  const blank = (name) => ({ golfer: name, key: nameKey(name), total: 0, by: zeros(), years: {}, roundSum: 0, roundN: 0, wins: 0, yb: {}, winsBy: {} });
+  const blank = (name) => ({ golfer: name, key: nameKey(name), total: 0, by: zeros(), years: {}, roundSum: 0, roundN: 0, wins: 0, yb: {}, winsBy: {}, winsYD: {} });
+  const addWinYD = (r, y, d) => { const m = (r.winsYD[y] ||= {}); m[d] = (m[d] || 0) + 1; };
   // yb[year] = { by: {degen: n}, roundSum, roundN } — lets the table filter by year (and by Degen within a year).
   const ybFor = (r, y) => (r.yb[y] ||= { by: zeros(), roundSum: 0, roundN: 0 });
   for (const h of history || []) {
@@ -760,7 +761,7 @@ export function buildDraftStats(history, tournaments, records, degens, season, h
     rows.set(r.key, r);
   }
   for (const w of historyWins) {
-    for (const g of w.golfers || []) { const r = rows.get(nameKey(g)); if (r) { r.wins++; r.winsBy[w.season] = (r.winsBy[w.season] || 0) + 1; } }
+    for (const g of w.golfers || []) { const r = rows.get(nameKey(g)); if (r) { r.wins++; r.winsBy[w.season] = (r.winsBy[w.season] || 0) + 1; addWinYD(r, w.season, w.degen); } }
   }
   const winning = [], winningAll = [];
   const seasonDegens = Object.fromEntries(degens.map((d) => [d, { degen: d, picks: 0, wins: 0, frls: 0, winRounds: [], firstRound: 0 }]));
@@ -782,7 +783,7 @@ export function buildDraftStats(history, tournaments, records, degens, season, h
       b.by[p.degen] = (b.by[p.degen] || 0) + 1;
       if (!p.dfl && p.round) { r.roundSum += p.round; r.roundN++; b.roundSum += p.round; b.roundN++; }
       const won = !p.dfl && res.final && res.winner && res.winner.key === key;
-      if (won) { r.wins++; r.winsBy[year] = (r.winsBy[year] || 0) + 1; winningAll.push({ year, week: t.week, tournament: t.name, golfer: p.golfer.name, degen: p.degen }); }
+      if (won) { r.wins++; r.winsBy[year] = (r.winsBy[year] || 0) + 1; addWinYD(r, year, p.degen); winningAll.push({ year, week: t.week, tournament: t.name, golfer: p.golfer.name, degen: p.degen }); }
       if (year === season && seasonDegens[p.degen]) {
         const s = seasonDegens[p.degen];
         s.picks++;
