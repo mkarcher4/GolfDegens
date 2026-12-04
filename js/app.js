@@ -902,10 +902,13 @@ function statsHeadHtml(st) {
     return `<th class="${cls} st-sort ${on ? 'on' : ''}" data-ssort="${key}" ${title ? `title="${title}"` : ''} aria-sort="${on ? 'ascending' : 'none'}">${label}${arrow}</th>`;
   };
   return `<tr><th>#</th>${th('name', 'Golfer', 'sticky-col')}${th('total', 'Total')}${th('avg', 'Avg Rd', 'c', 'Average draft round')}
-    ${S.config.degens.map((d) => th(`d${d}`, d, `c ${S.statsDegen === d ? 'hl' : ''}`)).join('')}
-    ${st.years.map((y) => th(`y${y}`, y, `c ${String(y) === S.statsYear ? 'hl' : ''}`)).join('')}${th('wins', 'Wins', 'c', 'Tournaments won while drafted')}</tr>`;
+    ${statsDegenCols().map((d) => th(`d${d}`, d)).join('')}
+    ${statsYearCols(st).map((y) => th(`y${y}`, y)).join('')}${th('wins', 'Wins', 'c', 'Tournaments won while drafted')}</tr>`;
 }
 // Header tiles follow the table's filters: Degen chip, search, and a year picked in the sort menu.
+// Columns shown: only the selected Degen / year when a chip is picked.
+function statsDegenCols() { return S.statsDegen && S.statsDegen !== 'all' ? [S.statsDegen] : S.config.degens; }
+function statsYearCols(st) { return S.statsYear && S.statsYear !== 'all' ? st.years.filter((y) => String(y) === S.statsYear) : st.years; }
 // Every golfer row as seen for the selected year chip.
 function statsYearRows(st) {
   const y = S.statsYear || 'all';
@@ -935,10 +938,10 @@ function statsRowsHtml(st) {
       <td class="sticky-col st-golfer">${esc(r.golfer)}</td>
       <td class="c num"><b>${r.total}</b></td>
       <td class="c num">${r.avgRound ?? '–'}</td>
-      ${degens.map((d) => `<td class="c num st-heat ${S.statsDegen === d ? 'hl' : ''}" style="${heat(r.by[d], max[d])}">${r.by[d] || ''}</td>`).join('')}
-      ${st.years.map((y) => `<td class="c num ${String(y) === S.statsYear ? 'hl' : ''}">${r.years[y] || ''}</td>`).join('')}
+      ${statsDegenCols().map((d) => `<td class="c num st-heat" style="${heat(r.by[d], max[d])}">${r.by[d] || ''}</td>`).join('')}
+      ${statsYearCols(st).map((y) => `<td class="c num">${r.years[y] || ''}</td>`).join('')}
       <td class="c num">${r.wins || ''}</td>
-    </tr>`).join('') || `<tr><td colspan="${7 + degens.length + st.years.length}" class="empty">No golfers match.</td></tr>`;
+    </tr>`).join('') || `<tr><td colspan="${5 + statsDegenCols().length + statsYearCols(st).length}" class="empty">No golfers match.</td></tr>`;
   const more = show.length < rows.length ? `<button class="btn" type="button" id="statsMore">Show all ${rows.length} golfers</button>` : '';
   return { html, more, count: rows.length, tiles: statsTilesHtml(st, rows) };
 }
@@ -1227,6 +1230,8 @@ document.addEventListener('click', async (e) => {
   }
   if (el.dataset.syear) {
     S.statsYear = el.dataset.syear; S.statsAll = false;
+    // Don't keep sorting by a year column that's now hidden.
+    if ((S.statsSort || '').startsWith('y') && S.statsYear !== 'all' && S.statsSort !== `y${S.statsYear}`) { S.statsSort = S.statsDegen && S.statsDegen !== 'all' ? `d${S.statsDegen}` : 'total'; S.statsFlip = false; }
     return render();
   }
   if (el.dataset.ssort) {
