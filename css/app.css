@@ -148,7 +148,7 @@ tbody tr.me .sticky-col { background: #F4F8FF; }
 .lb-table tr.drafted td.golfer-cell { font-weight: 600; }
 .lb-table tr.cut-row td { color: var(--ink-3); }
 .pos { font-weight: 700; color: var(--ink-2); width: 44px; }
-.frl-badge { display: inline-block; margin-left: 6px; padding: 0 4px; border-radius: 4px; background: #fff; color: var(--green); border: 1px solid var(--green);
+.frl-badge { display: inline-block; margin-left: 6px; padding: 0 4px; border-radius: 4px; background: #fff; color: var(--green);
   font-size: 9.5px; font-weight: 800; letter-spacing: .4px; line-height: 1.5; vertical-align: 1px; text-decoration: none; }
 
 /* filters */
