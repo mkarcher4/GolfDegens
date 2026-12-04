@@ -840,7 +840,7 @@ function renderMoney() {
   <section class="card">
     <div class="card-h"><h2>Season Money Leaderboard</h2></div>
     <div class="scroll"><table class="money">
-      <thead><tr><th class="sticky-col m-degen">Degen</th><th class="c m-n">Wins</th><th class="c m-n">FRLs</th><th class="c m-n" title="MMGW wins"><span class="lbl-full">MMGW</span><span class="lbl-short">MM</span></th>${anyDfl ? '<th class="c m-n">DFL</th>' : ''}<th class="r m-amt"><span class="lbl-full">Winnings</span><span class="lbl-short">Won</span></th><th class="r m-amt">Net</th></tr></thead>
+      <thead><tr><th class="sticky-col m-degen">Degen</th><th class="c m-n">Wins</th><th class="c m-n">FRLs</th><th class="c m-n m-mm" title="MMGW wins">MMGW</th>${anyDfl ? '<th class="c m-n">DFL</th>' : ''}<th class="r m-amt"><span class="lbl-full">Winnings</span><span class="lbl-short">Won</span></th><th class="r m-amt">Net</th></tr></thead>
       <tbody>${rows}</tbody>
     </table></div>
     <div class="note"><b>Winnings</b> (Won) = money collected from the other Degens. <b>Net</b> = winnings minus stakes paid out on pots you didn't win (all six nets add up to $0).</div>
