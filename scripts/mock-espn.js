@@ -20,6 +20,13 @@ function rng(seed) {
 }
 
 const PAR = 72;
+const svgFlag = (a, b, c) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3 2"><rect width="3" height="2" fill="${a}"/><rect width="3" height=".67" y=".67" fill="${b}"/><rect width="3" height=".67" y="1.33" fill="${c}"/></svg>`)}`;
+const MOCK_FLAGS = [
+  { href: svgFlag('#B22234', '#fff', '#3C3B6E'), alt: 'United States' },
+  { href: svgFlag('#169B62', '#fff', '#FF883E'), alt: 'Ireland' },
+  { href: svgFlag('#006AA7', '#FECC00', '#006AA7'), alt: 'Sweden' },
+  { href: svgFlag('#fff', '#BC002D', '#fff'), alt: 'Japan' },
+];
 const fmt = (n) => (n === 0 ? 'E' : n > 0 ? `+${n}` : String(n));
 
 export function mockScoreboard({ stage = 'r3', seed = 7, name = 'The American Express', withStatus = true, frlTie = false, wd = false } = {}) {
@@ -91,7 +98,7 @@ export function mockScoreboard({ stage = 'r3', seed = 7, name = 'The American Ex
     const out = {
       id: String(9000 + c.p.i),
       sortOrder: idx + 1,
-      athlete: { id: String(9000 + c.p.i), displayName: c.p.nm },
+      athlete: { id: String(9000 + c.p.i), displayName: c.p.nm, flag: MOCK_FLAGS[c.p.i % MOCK_FLAGS.length] },
       score: stage === 'pre' ? 'E' : fmt(c.total),
       linescores: c.linescores,
     };

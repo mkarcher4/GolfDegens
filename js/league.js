@@ -285,6 +285,7 @@ export function normalizeEspnEvent(ev) {
       espnPeriod: cs.period != null ? Number(cs.period) : null,
       teeTime: cs.teeTime || null,
       flag: (a.flag && (a.flag.href || null)) || null,
+      country: (a.flag && (a.flag.alt || a.flag.description)) || null,
     };
   });
   players.sort((a, b) => a.order - b.order);
@@ -389,7 +390,7 @@ export function computeResults(lb, fmt) {
   const res = { final: false, winner: null, frlFinal: false, frlLeaders: [], dfl: [], r1Leaders: [] };
   if (!lb || !lb.players || !lb.players.length) return res;
   const players = lb.players;
-  const pick = (p) => ({ name: p.name, key: p.key, id: p.id });
+  const pick = (p) => ({ name: p.name, key: p.key, id: p.id, flag: p.flag || null, country: p.country || null });
 
   // First round: leaders among those who finished R1.
   const r1 = players.filter((p) => p.rounds[0].toPar != null && p.rounds[0].holes >= 18);
@@ -502,8 +503,8 @@ export function computeSeason(tournaments, records, config) {
     const drafted = picks.length > 0;
     const w = {
       week: t.week, stake, payout: stake * (N - 1), frlStake: weekFrl, frlPayout: weekFrl * (N - 1),
-      golfWinner: res.winner ? res.winner.name : null, winnerDegen: null,
-      golfFrl: res.frlLeaders.map((p) => p.name), frlDegens: [],
+      golfWinner: res.winner ? res.winner.name : null, golfWinnerFlag: res.winner ? res.winner.flag || null : null, winnerDegen: null,
+      golfFrl: res.frlLeaders.map((p) => p.name), golfFrlFlags: res.frlLeaders.map((p) => p.flag || null), frlDegens: [],
       dfl: res.dfl.map((p) => p.name), dflDegens: [],
       final: res.final, frlFinal: res.frlFinal, drafted, frlRolled: false, noFrl: !frlActive(t, rec),
     };

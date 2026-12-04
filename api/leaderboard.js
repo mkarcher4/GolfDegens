@@ -69,7 +69,7 @@ const cacheHeaders = (b) => ({ cdn: b.final ? 'max-age=3600' : 'max-age=30' });
 // Trim per-hole data before storing/sending.
 function slim(p) {
   return {
-    id: p.id, name: p.name, key: p.key, pos: p.pos, posNum: p.posNum, toPar: p.toPar, status: p.status,
+    id: p.id, name: p.name, key: p.key, flag: p.flag, country: p.country, pos: p.pos, posNum: p.posNum, toPar: p.toPar, status: p.status,
     today: p.today, todayStr: p.todayStr, thru: p.thru, order: p.order,
     rounds: p.rounds.map((r) => ({ strokes: r.strokes, toPar: r.toPar, holes: r.holes, started: r.started })),
   };
