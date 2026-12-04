@@ -354,3 +354,35 @@ test('draft stats: history totals kept, app picks added by tournament year', asy
   assert.equal(s.season.winning[0].golfer, 'Brand New Guy');
   assert.equal(s.season.degens.find((d) => d.degen === 'MK').picks, 0); // Hero pick is 2026, not the 2027 season
 });
+
+test('history wins credited to golfers; season records merge history + live', async () => {
+  const H = await import('../js/draft-history.js');
+  const s = L.buildDraftStats(H.default, schedule, {}, cfg.degens, 2027, H.HISTORY_WINS);
+  const by = (n) => s.rows.find((r) => r.golfer === n);
+  assert.equal(by('Scottie Scheffler').wins, 14);   // 8 in 2024, 5 in 2025, 1 in 2026
+  assert.equal(by('Rory McIlroy').wins, 6);      // incl. 2024 Zurich team win with Lowry
+  assert.equal(by('Shane Lowry').wins, 1);
+  assert.equal(by('Matt Fitzpatrick').wins, 2);
+  assert.equal(by('Alex Fitzpatrick').wins, 0);
+  assert.equal(s.rows.reduce((a, r) => a + r.wins, 0), 70);
+  const rec = L.seasonRecords(H.SEASON_RECORDS, { 2027: { MK: { wins: 1, frls: 0, winnings: 75 } } }, cfg.degens);
+  assert.deepEqual(rec.years, [2024, 2025, 2026, 2027]);
+  const mk = rec.rows.find((r) => r.degen === 'MK');
+  assert.deepEqual([mk.wins, mk.frls, mk.winnings, mk.by[2027].wins], [7 + 3 + 5 + 1, 2 + 1 + 2, 800 + 430 + 570 + 75, 1]);
+  assert.equal(rec.rows.find((r) => r.degen === 'JS').by[2027], null);
+  assert.equal(rec.undrafted.wins, 19);
+});
+
+test('computeSeason onlyYear counts that year but keeps the FRL rollover chain', () => {
+  const hero = schedule.find((t) => t.week === 33), phx = schedule.find((t) => t.week === 4);
+  const fin = (w, f) => ({ final: true, winner: { name: w, key: L.nameKey(w) }, frlFinal: true, frlLeaders: [{ name: f, key: L.nameKey(f) }] });
+  const records = { 33: { picks: [{ degen: 'MK', golfer: { name: 'A' } }], result: fin('A', 'Nobody') }, 4: { picks: [{ degen: 'CC', golfer: { name: 'B' } }], result: fin('B', 'B') } };
+  const all = L.computeSeason([hero, phx], records, cfg);
+  const y27 = L.computeSeason([hero, phx], records, cfg, { onlyYear: 2027 });
+  const g = (s, d) => s.standings.find((r) => r.degen === d);
+  assert.equal(g(all, 'MK').wins, 1);
+  assert.equal(g(y27, 'MK').wins, 0);              // Hero is 2026
+  assert.equal(g(y27, 'CC').frls, 1);
+  assert.equal(y27.weeks[1].frlStake, 6);          // rolled from the Hero
+  assert.equal(g(y27, 'CC').winnings, 100 + 30);
+});
