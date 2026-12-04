@@ -540,20 +540,22 @@ function renderScorecard(ds, own) {
 
 // ── How to Watch ──
 const TV_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 21h6M8 3l4 3 4-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-// Where each network opens. TV networks open the YouTube TV app; Peacock opens the Peacock app.
+// Where each network opens. TV networks open the YouTube TV app; Peacock, ESPN+ and Paramount+ open their own apps.
 // Each app is tried by its own link code first (the only thing that opens an app from a home-screen
 // web app — plain website links stay in the browser), then falls back to its website.
 const APPS = {
   youtubetv: { label: 'YouTube TV', scheme: 'youtubetv://', web: 'https://tv.youtube.com/' },
   peacock: { label: 'Peacock', scheme: 'peacock://', web: 'https://www.peacocktv.com/' },
+  espn: { label: 'ESPN', scheme: 'sportscenter://', web: 'https://www.espn.com/watch/' },
+  paramount: { label: 'Paramount+', scheme: 'paramountplus://', web: 'https://www.paramountplus.com/' },
 };
 const NETWORKS = [
   [/golf\s*(channel|chnl)|^gc\b|^golf$/i, 'Golf Channel', 'youtubetv'],
   [/peacock/i, 'Peacock', 'peacock'],
   [/^nbc/i, 'NBC', 'youtubetv'],
-  [/espn\s*\+|espn plus|pga tour live/i, 'ESPN+', null, 'https://plus.espn.com'],
+  [/espn\s*\+|espn plus|pga tour live/i, 'ESPN+', 'espn'],
   [/^espn/i, 'ESPN', 'youtubetv'],
-  [/paramount/i, 'Paramount+', null, 'https://www.paramountplus.com'],
+  [/paramount/i, 'Paramount+', 'paramount'],
   [/^cbs/i, 'CBS', 'youtubetv'],
 ];
 const networkInfo = (n) => {
