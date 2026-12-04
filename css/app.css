@@ -517,3 +517,18 @@ button.tv-app { border: 0; width: 100%; text-align: left; font: inherit; cursor:
 .stats-table .st-golfer .flag { margin-right: 6px; vertical-align: -1px; }
 /* Tee time shown in the Degen leaderboard's Today column before a golfer tees off */
 .lb-tee { font-size: 12px; color: var(--ink-2); white-space: nowrap; letter-spacing: -0.2px; }
+/* Expanded Golfer Draft History */
+.st-full-filters { background: #fff; border-bottom: 1px solid var(--line); }
+.st-full-filters .filters { padding: 8px 12px; }
+.st-full-filters .search { padding: 8px 12px; }
+.st-full .fo-body .stats-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+.st-full .fo-body .stats-table thead th { position: sticky; top: 0; z-index: 3; }
+.st-full .fo-body .stats-table thead th.sticky-col { z-index: 4; }
+.st-full .stats-table .st-golfer { max-width: none; white-space: nowrap; }
+.st-full .st-ctry { font-size: 12px; white-space: nowrap; }
+.st-full .note { background: #fff; border-top: 1px solid var(--line); margin: 0; }
+.st-full tbody td.sticky-col { background: #fff; }
+.fo-head .st-ftoggle { margin-left: auto; background: transparent; color: #fff; border-color: rgba(255,255,255,.5); }
+.fo-head .st-ftoggle[aria-pressed="true"] { background: rgba(255,255,255,.18); }
+.fo-head .st-ftoggle + .btn { margin-left: 0; }
+@media (max-height: 520px) { .st-full-note { display: none; } .st-full-filters .filters { padding: 5px 12px; } .st-full-filters .search { padding: 5px 12px; } }
