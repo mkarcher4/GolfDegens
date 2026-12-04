@@ -890,9 +890,8 @@ function redrawStatsRows() {
   tb.innerHTML = out.html;
   if (more) more.innerHTML = out.more;
   if (tiles) tiles.innerHTML = out.tiles;
-  const head = $('#statsHead'), sel = $('#statsSort');
+  const head = $('#statsHead');
   if (head) head.innerHTML = statsHeadHtml(st);
-  if (sel && document.activeElement !== sel) sel.innerHTML = statsSortOptions(st);
 }
 // Sortable column headers; the active one shows an arrow.
 function statsHeadHtml(st) {
@@ -905,12 +904,6 @@ function statsHeadHtml(st) {
   return `<tr><th>#</th>${th('name', 'Golfer', 'sticky-col')}${th('total', 'Total')}${th('avg', 'Avg Rd', 'c', 'Average draft round')}
     ${S.config.degens.map((d) => th(`d${d}`, d, `c ${S.statsDegen === d ? 'hl' : ''}`)).join('')}
     ${st.years.map((y) => th(`y${y}`, y)).join('')}${th('wins', 'Wins', 'c', 'Tournaments won while drafted')}</tr>`;
-}
-function statsSortOptions(st) {
-  const sort = S.statsSort || 'total';
-  const o = (v, l) => `<option value="${v}" ${sort === v ? 'selected' : ''}>${l}</option>`;
-  return o('total', 'Most drafted') + S.config.degens.map((d) => o(`d${d}`, `Most by ${d}`)).join('') + o('avg', 'Earliest avg round')
-    + st.years.map((y) => o(`y${y}`, `Most in ${y}`)).join('') + o('wins', 'Wins for Degens') + o('name', 'A–Z');
 }
 // Header tiles follow the table's filters: Degen chip, search, and a year picked in the sort menu.
 function statsTilesHtml(st, rows) {
@@ -964,7 +957,6 @@ function renderStats() {
     <div class="filters">${[['all', 'All'], ...degens.map((d) => [d, d])].map(([k, l]) => `<button type="button" data-sdeg="${k}" aria-pressed="${(S.statsDegen || 'all') === k}">${esc(l)}</button>`).join('')}</div>
     <div class="search st-controls">
       <input id="statsSearch" type="search" placeholder="Search golfers" value="${esc(S.statsQuery || '')}" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Search golfers">
-      <select id="statsSort" aria-label="Sort by">${statsSortOptions(st)}</select>
     </div>
     <div class="scroll"><table class="stats-table">
       <thead id="statsHead">${statsHeadHtml(st)}</thead>
@@ -1381,13 +1373,6 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', async (e) => {
   const el = e.target;
   if (el.id === 'weekSelect') return go(`#/week/${el.value}`);
-  if (el.id === 'statsSort') {
-    // Redraw just the rows and tiles, and let go of the menu so iOS doesn't pop the picker back open.
-    S.statsSort = el.value;
-    S.statsFlip = false;
-    el.blur();
-    return redrawStatsRows();
-  }
   if (el.id === 'showTaken') { S.showTaken = el.checked; return render(); }
   if (el.id === 'adminWeek') { S.adminWeek = Number(el.value); S.skipDirty = true; return render(); }
   if (el.id === 'ordersFile' || el.id === 'schedFile') {
