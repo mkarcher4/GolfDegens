@@ -1145,9 +1145,9 @@ function degenCareer(st, rec, d) {
   return {
     degen: d, picks, unique: mine.length, avgRound: rn ? Math.round((rsum / rn) * 10) / 10 : null,
     wins: rr.wins, frls: rr.frls, winnings: rr.winnings, seasons: seasons.length,
-    golferWins: wins, hitRate: picks ? wins / picks : 0,
+    golferWins: wins,
     best: best && best[1].wins ? { year: best[0], wins: best[1].wins } : null,
-    drafts, loyal: mine[0] ? { golfer: mine[0].golfer, n: mine[0].by[d], share: drafts ? mine[0].by[d] / drafts : 0 } : null,
+    drafts, hitRate: drafts ? rr.wins / drafts : 0, loyal: mine[0] ? { golfer: mine[0].golfer, n: mine[0].by[d], share: drafts ? mine[0].by[d] / drafts : 0 } : null,
     favorites: mine.slice(0, 5).map((r) => ({ golfer: r.golfer, n: r.by[d], won: Object.values(r.winsYD || {}).reduce((a, m) => a + (m[d] || 0), 0) })),
   };
 }
@@ -1163,7 +1163,7 @@ function degenProfilesCard(st) {
       <div class="pf-stats">${stat(c.wins, 'Wins')}${stat(c.frls, 'FRLs')}${stat(money(c.winnings), 'Won')}${stat(c.picks, 'Picks')}${stat(c.unique, 'Golfers')}${stat(c.avgRound ?? '–', 'Avg Rd')}</div>
       <div class="pf-lines">
         ${c.best ? `<div><span class="faint">Best season</span> <b>${c.best.year}</b> · ${c.best.wins} win${c.best.wins === 1 ? '' : 's'}</div>` : ''}
-        <div><span class="faint">Win rate</span> <b>${(c.hitRate * 100).toFixed(1)}%</b> of picks won</div>
+        <div><span class="faint">Win rate</span> <b>${(c.hitRate * 100).toFixed(1)}%</b> · ${c.wins} win${c.wins === 1 ? '' : 's'} in ${c.drafts} drafts</div>
         ${c.loyal ? `<div><span class="faint">Most drafted</span> <b>${esc(c.loyal.golfer)}</b> · ×${c.loyal.n} (${Math.round(c.loyal.share * 100)}% of ${c.drafts} drafts)</div>` : ''}
       </div>
       <div class="pf-sub">Favorites</div>
