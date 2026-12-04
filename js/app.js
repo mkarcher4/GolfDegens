@@ -935,12 +935,6 @@ function seasonRecordStats() {
   return L.seasonRecords(SEASON_RECORDS, live, S.config.degens);
 }
 // Tournament winners by year: sheet history + app results.
-function winnersByYear(st) {
-  const out = {};
-  for (const w of HISTORY_WINS) (out[w.season] ||= []).push({ tournament: w.tournament, degen: w.degen, golfer: w.golfers.join(' / ') || null, note: w.note });
-  for (const w of st.season.winningAll || []) (out[w.year] ||= []).push({ tournament: w.tournament, degen: w.degen, golfer: w.golfer });
-  return out;
-}
 const STATS_PAGE = 40;
 
 // ── Past Winners: every tournament's winning golfer and Degen, filterable and sortable ──
@@ -1165,22 +1159,6 @@ function renderStats() {
     <table class="pairs"><tbody>${st.pairs.map((p, i) => `<tr class="${p.degen === S.me ? 'me' : ''}"><td class="rank num">${i + 1}</td><td>${degenTag(p.degen)}</td><td>${esc(p.golfer)}</td><td class="r num"><b>${p.n}</b> <span class="faint">· ${Math.round(p.share * 100)}% of his picks</span></td></tr>`).join('')}</tbody></table>
   </section>`;
 
-  // All-time season records
-  const rec = seasonRecordStats();
-  const curY = Number(S.config.season);
-  const cell = (r) => (r ? `<b>${r.wins}</b>` : '<span class="faint">–</span>');
-  html += `<section class="card"><div class="card-h"><h2>Season Records</h2><span class="right faint" style="font-size:12px">Wins by season</span></div>
-    <div class="scroll"><table class="season-table rec-table">
-      <thead><tr><th class="sticky-col">Degen</th>${rec.years.map((y) => `<th class="c ${y === curY ? 'st-cur' : ''}">${y}</th>`).join('')}<th class="c">Wins</th><th class="c">FRLs</th><th class="c">Won</th></tr></thead>
-      <tbody>${rec.rows.map((r) => `<tr class="${r.degen === S.me ? 'me' : ''}"><td class="sticky-col">${degenTag(r.degen)}</td>${rec.years.map((y) => `<td class="c num ${y === curY ? 'st-cur' : ''}">${cell(r.by[y])}</td>`).join('')}<td class="c num"><b>${r.wins}</b></td><td class="c num">${r.frls}</td><td class="c num">${money(r.winnings)}</td></tr>`).join('')}
-      <tr class="undrafted"><td class="sticky-col faint">Undrafted</td>${rec.years.map((y) => `<td class="c num faint">${rec.undrafted.by[y] ? rec.undrafted.by[y].wins : '–'}</td>`).join('')}<td class="c num faint">${rec.undrafted.wins}</td><td></td><td></td></tr></tbody>
-    </table></div>
-    <div class="note">2024–2026 from the S3/S4/S5 Leaderboard tabs (incl. team events like the Ryder Cup and TGL); "Won" is gross winnings. Later seasons come from the app.</div>`;
-  const wy = winnersByYear(st);
-  html += `<div class="card-b">${Object.keys(wy).sort((a, b) => b - a).map((y) => `<details class="win-year"><summary>${y} winners <span class="faint">· ${wy[y].length}</span></summary>
-      ${wy[y].map((w) => `<div class="win-row"><span class="win-t">${esc(w.tournament)}</span><span>${w.golfer ? esc(w.golfer) : `<span class="faint">${esc(w.note || 'Team event')}</span>`}</span>${degenTag(w.degen)}</div>`).join('')}
-    </details>`).join('')}</div>
-  </section>`;
 
   // Hole-in-ones (app-tracked, current season)
   const aces = [...seasonMoney().hioFund.list].sort((x, y) => y.week - x.week || y.round - x.round || y.hole - x.hole);
@@ -1201,6 +1179,19 @@ function renderStats() {
     </table></div>
     ${season.winning.length ? `<div class="card-b"><div class="tv-apps-h" style="margin-top:0">Winning picks</div>${season.winning.map((w) => `<div class="win-row"><span class="win-t">${esc(w.tournament)}</span><span>${esc(w.golfer)}</span>${degenTag(w.degen)}<span class="faint num">Rd ${w.round} · pick ${w.pick}</span></div>`).join('')}</div>` : ''}`
     : `<div class="empty">Fills in automatically as the ${season.year} season is drafted and played.</div>`}
+  </section>`;
+
+  // All-time season records
+  const rec = seasonRecordStats();
+  const curY = Number(S.config.season);
+  const cell = (r) => (r ? `<b>${r.wins}</b>` : '<span class="faint">–</span>');
+  html += `<section class="card"><div class="card-h"><h2>Season Records</h2><span class="right faint" style="font-size:12px">Wins by season</span></div>
+    <div class="scroll"><table class="season-table rec-table">
+      <thead><tr><th class="sticky-col">Degen</th>${rec.years.map((y) => `<th class="c ${y === curY ? 'st-cur' : ''}">${y}</th>`).join('')}<th class="c">Wins</th><th class="c">FRLs</th><th class="c">Won</th></tr></thead>
+      <tbody>${rec.rows.map((r) => `<tr class="${r.degen === S.me ? 'me' : ''}"><td class="sticky-col">${degenTag(r.degen)}</td>${rec.years.map((y) => `<td class="c num ${y === curY ? 'st-cur' : ''}">${cell(r.by[y])}</td>`).join('')}<td class="c num"><b>${r.wins}</b></td><td class="c num">${r.frls}</td><td class="c num">${money(r.winnings)}</td></tr>`).join('')}
+      <tr class="undrafted"><td class="sticky-col faint">Undrafted</td>${rec.years.map((y) => `<td class="c num faint">${rec.undrafted.by[y] ? rec.undrafted.by[y].wins : '–'}</td>`).join('')}<td class="c num faint">${rec.undrafted.wins}</td><td></td><td></td></tr></tbody>
+    </table></div>
+    <div class="note">2024–2026 from the S3/S4/S5 Leaderboard tabs (incl. team events like the Ryder Cup and TGL); "Won" is gross winnings. Later seasons come from the app.</div>
   </section>`;
 
   // Past winners
