@@ -399,3 +399,12 @@ test('draft stats split by year and Degen', async () => {
     assert.equal(sum, s.rows.reduce((a, r) => a + (r.years[y] || 0), 0));
   }
 });
+
+test('Degen-specific average draft round', async () => {
+  const H = await import('../js/draft-history.js');
+  const s = L.buildDraftStats(H.default, schedule, {}, cfg.degens, 2027, H.HISTORY_WINS);
+  const cy = s.rows.find((r) => r.golfer === 'Cameron Young');
+  assert.equal(L.degenAvgRound(cy, 'CC', '2025'), 4.2);      // 67 rounds over 16 picks
+  assert.equal(L.degenAvgRound(cy, 'CC'), Math.round(((26 + 67 + 2) / 26) * 10) / 10);
+  assert.equal(L.degenAvgRound(cy, 'GW', '2025'), null);
+});

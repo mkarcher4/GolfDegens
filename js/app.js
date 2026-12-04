@@ -868,6 +868,7 @@ const STATS_PAGE = 40;
 function statsSel() {
   return { d: S.statsDegen && S.statsDegen !== 'all' ? S.statsDegen : null, y: S.statsYear && S.statsYear !== 'all' ? S.statsYear : null };
 }
+function statsAvg(r) { const { d, y } = statsSel(); return d ? L.degenAvgRound(r, d, y) : r.avgRound; }
 function statsPicks(r) { const { d } = statsSel(); return d ? r.by[d] || 0 : r.total; }
 function statsYearVal(r, y) { const { d } = statsSel(); return d ? (r.yb && r.yb[y] && r.yb[y].by[d]) || 0 : (r.years[y] || 0); }
 function statsWins(r) {
@@ -885,7 +886,7 @@ function statsRowsFiltered(st) {
   const flip = S.statsFlip ? -1 : 1;
   if (sort === 'name') { rows.sort((a, b) => flip * byName(a, b)); return rows; }
   if (sort === 'avg') {
-    rows.sort((a, b) => (a.avgRound == null) - (b.avgRound == null) || flip * (a.avgRound - b.avgRound) || b.total - a.total);
+    rows.sort((a, b) => (statsAvg(a) == null) - (statsAvg(b) == null) || flip * (statsAvg(a) - statsAvg(b)) || statsPicks(b) - statsPicks(a));
     return rows;
   }
   const val = sort === 'wins' ? statsWins
@@ -914,7 +915,7 @@ function statsHeadHtml(st) {
     return `<th class="${cls} st-sort ${on ? 'on' : ''}" data-ssort="${key}" ${title ? `title="${title}"` : ''} aria-sort="${on ? 'ascending' : 'none'}">${label}${arrow}</th>`;
   };
   const { d } = statsSel();
-  return `<tr><th>#</th>${th('name', 'Golfer', 'sticky-col')}${th('total', d || 'Total', 'c', d ? `Times drafted by ${d}` : 'Times drafted')}${th('avg', 'Avg Rd', 'c', 'Average draft round')}
+  return `<tr><th>#</th>${th('name', 'Golfer', 'sticky-col')}${th('total', d || 'Total', 'c', d ? `Times drafted by ${d}` : 'Times drafted')}${th('avg', 'Avg Rd', 'c', d ? `${d}'s average draft round` : 'Average draft round')}
     ${statsDegenCols().map((d) => th(`d${d}`, d)).join('')}
     ${statsYearCols(st).map((y) => th(`y${y}`, y)).join('')}${th('wins', 'Wins', 'c', 'Tournaments won while drafted')}</tr>`;
 }
@@ -951,7 +952,7 @@ function statsRowsHtml(st) {
       <td class="num faint">${i + 1}</td>
       <td class="sticky-col st-golfer">${esc(r.golfer)}</td>
       <td class="c num ${dSel ? 'st-heat' : ''}" style="${dSel ? heat(r.by[dSel], max[dSel]) : ''}"><b>${statsPicks(r)}</b></td>
-      <td class="c num">${r.avgRound ?? '–'}</td>
+      <td class="c num">${statsAvg(r) ?? '–'}</td>
       ${statsDegenCols().map((d) => `<td class="c num st-heat" style="${heat(r.by[d], max[d])}">${r.by[d] || ''}</td>`).join('')}
       ${statsYearCols(st).map((y) => `<td class="c num">${statsYearVal(r, y) || ''}</td>`).join('')}
       <td class="c num">${statsWins(r) || ''}</td>
