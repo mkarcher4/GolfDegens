@@ -1160,7 +1160,7 @@ function degenProfilesCard(st) {
       <div class="pf-lines">
         ${c.best ? `<div><span class="faint">Best season</span> <b>${c.best.year}</b> · ${c.best.wins} win${c.best.wins === 1 ? '' : 's'}</div>` : ''}
         <div><span class="faint">Win rate</span> <b>${(c.hitRate * 100).toFixed(1)}%</b> of picks won</div>
-        ${c.loyal ? `<div><span class="faint">Most loyal</span> <b>${esc(c.loyal.golfer)}</b> · ×${c.loyal.n} (${Math.round(c.loyal.share * 100)}% of picks)</div>` : ''}
+        ${c.loyal ? `<div><span class="faint">Most drafted</span> <b>${esc(c.loyal.golfer)}</b> · ×${c.loyal.n} (${Math.round(c.loyal.share * 100)}% of picks)</div>` : ''}
       </div>
       <div class="pf-sub">Favorites</div>
       <ol class="pf-fav">${c.favorites.map((f, i) => `<li><span class="pf-i">${i + 1}.</span><span class="pf-g">${esc(f.golfer)}${f.won ? ` <span class="st-dots">${'<span class="st-dot"></span>'.repeat(Math.min(f.won, 3))}</span>` : ''}</span><b class="num">×${f.n}</b></li>`).join('')}</ol>
@@ -1243,7 +1243,7 @@ function renderStats() {
       <thead id="pwHead">${pastWinnersHead()}</thead><tbody id="pwRows">${pw.html}</tbody></table>
   </section>`;
 
-  // Degen profiles: career numbers, favorites and most-loyal golfer for each Degen
+  // Degen profiles: career numbers, favorites and most-drafted golfer for each Degen
   html += degenProfilesCard(st);
   return html;
 }
