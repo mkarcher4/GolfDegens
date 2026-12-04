@@ -679,7 +679,7 @@ function renderMMGW(ds, lb) {
     return `<tr class="${x.d === S.me ? 'me' : ''}"><td class="rank num">${x.m.cut || x.m.score == null ? '' : rank}</td><td class="mm-degen">${degenTag(x.d)}${flags ? `<span class="mm-flags">${flags}</span>` : ''}</td><td class="r">${x.m.cut ? '<span class="cut-badge">CUT</span>' : scoreCell(x.m.score)}</td></tr>`;
   }).join('');
   return `<section class="card">
-    <div class="card-h"><h2>MMGW Index</h2><span class="right faint" style="font-size:12px">Best ${fmt.mmgwCount}${fmt.dfl ? ' (all 4)' : ` of ${fmt.rounds}`}</span></div>
+    <div class="card-h"><h2>MMGW Index</h2></div>
     <table class="mmgw"><tbody>${body}</tbody></table>
     <div class="note">${fmt.dfl ? 'No cut at the TOUR Championship. DFL pick not included.' : `Fewer than ${fmt.mmgwCount} golfers making the cut = CUT.`} Bragging rights only.</div>
   </section>`;
@@ -688,7 +688,7 @@ function renderMMGW(ds, lb) {
 // ── FRL card: round-1 board ──
 function renderFrlCard(ds, sw, res, players, own) {
   if (sw.noFrl) {
-    return `<section class="card"><div class="card-h"><h2>First Round Leader</h2><span class="right faint" style="font-size:12px">Off this week</span></div><div class="card-b">
+    return `<section class="card"><div class="card-h"><h2>First Round Leader</h2></div><div class="card-b">
       <div class="muted">${ds.t.multiCourse ? `This tournament is played on more than one course (${esc(ds.t.course)}), so there's` : 'There\'s'} no first-round leader pot this week. The $${sw.frlStake}/Degen FRL pot carries to the next tournament unchanged.</div>
     </div></section>`;
   }
@@ -710,8 +710,7 @@ function renderFrlCard(ds, sw, res, players, own) {
     const done = r0.holes >= 18;
     return `<tr class="tappable ${d && d === S.me ? 'me' : ''}" data-card="${esc(p.name)}" data-round="1"><td class="pos num">${tied(p) ? 'T' : ''}${posOf(p)}</td><td class="golfer-cell" title="${esc(p.name)}">${pFlag(p)}<span class="nm-full">${esc(p.name)}</span><span class="nm-short">${esc(shortName(p.name))}</span>${winners.has(p.key) ? FRL_BADGE : ''}</td><td class="c">${scoreCell(r0.toPar)}</td><td>${d ? degenTag(d) : '<span class="undrafted">Undrafted</span>'}</td><td class="c faint num">${done ? 'F' : r0.holes}</td></tr>`;
   }).join('');
-  const label = res.frlFinal ? (res.overridden.frl ? 'Final (set by commissioner)' : 'Final') : 'Round 1 live';
-  return `<section class="card"><div class="card-h"><h2>First Round Leader</h2><span class="right faint" style="font-size:12px">${label}</span></div>
+  return `<section class="card"><div class="card-h"><h2>First Round Leader</h2></div>
     <table class="frl-table"><colgroup><col class="c-pos"><col class="c-golfer"><col class="c-par"><col class="c-degen"><col class="c-thru"></colgroup>
       <thead><tr><th>Pos</th><th>Golfer</th><th class="c">Score</th><th>Degen</th><th class="c">Thru</th></tr></thead><tbody>${rows}</tbody></table>
     <div class="note">Top 3 and ties after Round 1.</div></section>`;
@@ -763,7 +762,7 @@ function renderLeaderboard(ds, lb, own) {
   const filters = [['all', 'All'], ['drafted', 'Drafted'], ...(moons.size ? [['moon', 'Moonshots']] : []), ...degens.map((d) => [d, d])];
   if (S.lbFilter === 'moon' && !moons.size) S.lbFilter = 'all';
   return `<section class="card" id="lbCard" style="${S.lbHoldH ? `min-height:${S.lbHoldH}px` : ''}">
-    <div class="card-h"><h2>Degen Leaderboard</h2>${(ds.r.order && ds.r.order.length) || ds.picks.length ? `<span class="right faint" style="font-size:12px">${players.length} golfers</span>` : refreshCtl(ds.t.week)}</div>
+    <div class="card-h"><h2>Degen Leaderboard</h2>${(ds.r.order && ds.r.order.length) || ds.picks.length ? '' : refreshCtl(ds.t.week)}</div>
     <div class="filters">${filters.map(([k, l]) => `<button type="button" data-lbf="${k}" aria-pressed="${S.lbFilter === k}">${esc(l)}</button>`).join('')}</div>
     <div class="search lb-search"><span class="search-box"><input id="lbSearch" type="search" placeholder="Search golfers" value="${esc(S.lbSearch || '')}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Search golfers"><button type="button" class="search-x" data-clear="lbSearch" aria-label="Clear search">×</button></span></div>
     <div class="scroll"><table class="lb-table">
