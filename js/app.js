@@ -1243,6 +1243,43 @@ function renderPickEditor(ds) {
 }
 
 // ───────────────────────── Render & events ─────────────────────────
+// Collapsible tables on This Week: tap the title row to fold a table down to just its title.
+// Remembered on this phone.
+const COLLAPSIBLE = { 'Tournament Scoring': 'scoring', 'MMGW Index': 'mmgw', 'First Round Leader': 'frl', 'Degen Leaderboard': 'lb' };
+let collapsed = {};
+try { collapsed = JSON.parse(localStorage.getItem('gd.collapsed') || '{}') || {}; } catch { collapsed = {}; }
+const CHEV = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function decorateCollapsibles(root) {
+  for (const sec of root.querySelectorAll('section.card')) {
+    const head = sec.querySelector(':scope > .card-h'), h2 = head && head.querySelector('h2');
+    const key = h2 && COLLAPSIBLE[h2.textContent.trim()];
+    if (!key || head.querySelector('.collapse-btn')) continue;
+    const shut = !!collapsed[key];
+    sec.dataset.collapse = key;
+    sec.classList.toggle('collapsed', shut);
+    head.classList.add('collapsible');
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'collapse-btn'; b.dataset.collapseKey = key;
+    b.setAttribute('aria-expanded', String(!shut));
+    b.setAttribute('aria-label', `${shut ? 'Show' : 'Hide'} ${h2.textContent.trim()}`);
+    b.innerHTML = CHEV;
+    head.appendChild(b);
+  }
+}
+function toggleCollapse(key) {
+  collapsed[key] = !collapsed[key];
+  if (!collapsed[key]) delete collapsed[key];
+  try { localStorage.setItem('gd.collapsed', JSON.stringify(collapsed)); } catch {}
+  const sec = document.querySelector(`section.card[data-collapse="${key}"]`);
+  if (!sec) return;
+  const shut = !!collapsed[key];
+  sec.classList.toggle('collapsed', shut);
+  const b = sec.querySelector('.collapse-btn'), name = sec.querySelector('.card-h h2').textContent.trim();
+  b.setAttribute('aria-expanded', String(!shut));
+  b.setAttribute('aria-label', `${shut ? 'Show' : 'Hide'} ${name}`);
+  if (key === 'lb') { S.lbHoldH = 0; sec.style.minHeight = ''; }
+}
+
 function render() {
   if (!S.tournaments.length) return;
   if (S.route.tab === 'week' && !S.route.week) parseRoute();
@@ -1260,6 +1297,7 @@ function render() {
   S.skipDirty = false;
   document.documentElement.classList.toggle('overlay-open', !!(S.teamsExpanded || S.card || S.watch) && S.route.tab === 'week');
   view.innerHTML = S.route.tab === 'money' ? renderMoney() : S.route.tab === 'schedule' ? renderSchedule() : S.route.tab === 'stats' ? renderStats() : S.route.tab === 'admin' ? renderAdmin() : renderWeek();
+  if (S.route.tab === 'week') decorateCollapsibles(view);
   for (const [id, v] of dirty) {
     const el = document.getElementById(id);
     if (!el || ['draftSearch', 'lbSearch', 'statsSearch'].includes(id)) continue;
@@ -1283,6 +1321,9 @@ document.addEventListener('click', async (e) => {
   const rt = e.target.closest('[data-card-round]');
   if (rt) { if (S.card) { S.card.round = Number(rt.dataset.cardRound); render(); } return; }
   const el = e.target.closest('button, tr[data-week], th[data-ssort]');
+  // Tapping a collapsible table's title row (not one of its buttons) folds it too.
+  const ch = !el && e.target.closest('.card-h.collapsible');
+  if (ch) { const k = ch.closest('section.card').dataset.collapse; if (k) toggleCollapse(k); return; }
   if (!el) return;
 
   if (el.dataset.week && el.matches('.arrow')) return go(`#/week/${el.dataset.week}`);
@@ -1306,6 +1347,7 @@ document.addEventListener('click', async (e) => {
     return redrawStatsRows();
   }
   if (el.id === 'statsMore') { S.statsAll = true; const tb = $('#statsRows'); if (tb) { const st = draftStats(); tb.innerHTML = statsRowsHtml(st).html; el.remove(); } return; }
+  if (el.dataset.collapseKey) { toggleCollapse(el.dataset.collapseKey); return; }
   if (el.dataset.clear) {
     // The small × in a search box: empty it, run the same update as typing, keep the keyboard up.
     const inp = document.getElementById(el.dataset.clear);

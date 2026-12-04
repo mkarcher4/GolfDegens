@@ -555,3 +555,14 @@ td[style*="color:#fff"] .st-dots em { color: #FFE08A; }
 .st-dot-key { vertical-align: 1px; margin: 0 2px; }
 .stats-table tbody td { padding-top: 4px; padding-bottom: 11px; }
 @media (max-width: 600px) { .st-full-table tbody td { padding-top: 4px; padding-bottom: 11px; } }
+/* Collapsible tables on This Week */
+.card-h.collapsible { cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+.collapse-btn { flex: none; width: 32px; height: 32px; margin: -6px -8px -6px 0; border: 0; border-radius: 8px; background: transparent; color: var(--ink-2); display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; }
+.collapse-btn svg { transition: transform .2s ease; }
+.collapse-btn:focus-visible { outline: 2px solid var(--navy); }
+.card.collapsed .collapse-btn svg { transform: rotate(-90deg); }
+.card.collapsed > :not(.card-h) { display: none !important; }
+.card.collapsed > .card-h { border-bottom: 0; }
+.card.collapsed { min-height: 0 !important; }
+.card-h .collapse-btn:only-of-type { margin-left: auto; }
+.card-h h2 + .collapse-btn { margin-left: auto; }
