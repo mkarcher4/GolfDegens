@@ -143,7 +143,7 @@ function parseRoute() {
   S.route = { tab, week };
 }
 const go = (hash) => { if (location.hash === hash) render(); else location.hash = hash; };
-window.addEventListener('hashchange', () => { parseRoute(); S.armed = null; S.lbHoldH = 0; S.teamsExpanded = false; S.statsExpanded = false; S.card = null; S.watch = false; S.skipDirty = true; render(); window.scrollTo(0, 0); });
+window.addEventListener('hashchange', () => { parseRoute(); S.armed = null; S.lbHoldH = 0; S.teamsExpanded = false; S.card = null; S.watch = false; S.skipDirty = true; render(); window.scrollTo(0, 0); });
 
 function renderTabs() {
   // Commish isn't a tab any more — it's the gear button next to your initials.
@@ -346,7 +346,7 @@ function renderDraft(ds, players) {
     </div>
     <div class="order-strip">${upcoming.map((s, i) => `<span class="slot ${i === 0 ? 'now' : ''} ${s.degen === S.me ? 'me' : ''}">${i === 0 ? '▶ ' : ''}${esc(s.degen)}<span class="faint" style="font-weight:500"> ${s.pick}</span></span>`).join('')}</div>
     <div class="search">
-      <input id="draftSearch" type="search" placeholder="Search ${pool.length} golfers" value="${esc(S.draftSearch)}" autocomplete="off">
+      <span class="search-box"><input id="draftSearch" type="search" placeholder="Search ${pool.length} golfers" value="${esc(S.draftSearch)}" autocomplete="off"><button type="button" class="search-x" data-clear="draftSearch" aria-label="Clear search">×</button></span>
       <label><input type="checkbox" id="showTaken" ${S.showTaken ? 'checked' : ''}> Taken</label>
     </div>`;
   if (!pool.length) {
@@ -765,7 +765,7 @@ function renderLeaderboard(ds, lb, own) {
   return `<section class="card" id="lbCard" style="${S.lbHoldH ? `min-height:${S.lbHoldH}px` : ''}">
     <div class="card-h"><h2>Degen Leaderboard</h2>${(ds.r.order && ds.r.order.length) || ds.picks.length ? `<span class="right faint" style="font-size:12px">${players.length} golfers</span>` : refreshCtl(ds.t.week)}</div>
     <div class="filters">${filters.map(([k, l]) => `<button type="button" data-lbf="${k}" aria-pressed="${S.lbFilter === k}">${esc(l)}</button>`).join('')}</div>
-    <div class="search lb-search"><input id="lbSearch" type="search" placeholder="Search golfers" value="${esc(S.lbSearch || '')}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Search golfers"></div>
+    <div class="search lb-search"><span class="search-box"><input id="lbSearch" type="search" placeholder="Search golfers" value="${esc(S.lbSearch || '')}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Search golfers"><button type="button" class="search-x" data-clear="lbSearch" aria-label="Clear search">×</button></span></div>
     <div class="scroll"><table class="lb-table">
       <colgroup><col class="c-pos"><col class="c-golfer"><col class="c-score"><col class="c-degen"><col class="c-today"><col class="c-thru"></colgroup>
       <thead><tr><th class="sticky-col">Pos</th><th>Golfer</th><th class="c">Score</th><th>Degen</th><th class="c">Today</th><th class="c">Thru</th></tr></thead>
@@ -922,7 +922,7 @@ function redrawStatsRows() {
   if (head) head.innerHTML = statsHeadHtml(st);
 }
 // Sortable column headers; the active one shows an arrow.
-function statsHeadHtml(st, opts = {}) {
+function statsHeadHtml(st, opts = { country: true }) {
   const sort = S.statsSort || 'total';
   // In the expanded view, long headers get a short form for narrow phones.
   const SHORT = { Total: 'Tot', 'Avg Rd': 'Avg', Wins: 'W' };
@@ -973,7 +973,7 @@ function statsTilesHtml(st, rows) {
     <div class="pot"><div class="lbl">Golfers drafted</div><div class="amt num">${golfers}</div><div class="who">${who}</div></div>`;
 }
 
-function statsRowsHtml(st, opts = {}) {
+function statsRowsHtml(st, opts = { country: true }) {
   const rows = statsRowsFiltered(st);
   const degens = S.config.degens;
   const all = statsYearRows(st);
@@ -1002,34 +1002,8 @@ function statsFiltersHtml(st, searchId) {
     <div class="filters st-years">${[['all', 'All years'], ...[...yrs].sort((a, b) => a - b).map((y) => [String(y), String(y)])].map(([k, l]) => `<button type="button" data-syear="${k}" aria-pressed="${k === 'all' ? !(S.statsYears || []).length : (S.statsYears || []).includes(k)}">${l}</button>`).join('')}</div>
     ${statsCountryChips(st)}
     <div class="search st-controls">
-      <input id="${searchId}" type="search" placeholder="Search golfers" value="${esc(S.statsQuery || '')}" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Search golfers">
+      <span class="search-box"><input id="${searchId}" type="search" placeholder="Search golfers" value="${esc(S.statsQuery || '')}" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Search golfers"><button type="button" class="search-x" data-clear="${searchId}" aria-label="Clear search">×</button></span>
     </div>`;
-}
-
-function statsFullSub(st, count) {
-  const { ds, cs } = statsSel();
-  return [ds ? ds.join(' + ') : 'All Degens', statsSpan(st), cs ? cs.join(', ') : '', `${count} golfer${count === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
-}
-// Full-screen Golfer Draft History: every golfer, filters on top, header row and golfer column stay put.
-function renderStatsFull(st) {
-  if (!S.statsExpanded) return '';
-  const out = statsRowsHtml(st, { all: true, country: true });
-  const sub = statsFullSub(st, out.count);
-  // Filters show by default in portrait; sideways (short screens) they start hidden so the table has room.
-  const showF = S.statsFullFilters ?? window.innerHeight > 520;
-  return `<div class="full-overlay st-full" role="dialog" aria-modal="true" aria-label="Golfer Draft History, expanded">
-    <div class="fo-head">
-      <div><h2>Golfer Draft History</h2><div class="faint fo-sub" id="statsFullSub">${esc(sub)}</div></div>
-      <button class="btn sm st-ftoggle" type="button" id="statsFiltersToggle" aria-pressed="${showF}">Filters</button>
-      <button class="btn sm" type="button" id="statsClose">Close</button>
-    </div>
-    ${showF ? `<div class="st-full-filters">${statsFiltersHtml(st, 'statsSearchFull')}</div>` : ''}
-    <div class="fo-body"><table class="stats-table st-full-table">
-      <thead>${statsHeadHtml(st, { country: true })}</thead>
-      <tbody id="statsRowsFull">${out.html}</tbody>
-    </table></div>
-    <div class="note st-full-note">Tap a column header to sort; the dark header is the current sort.</div>
-  </div>`;
 }
 
 function renderStats() {
@@ -1045,9 +1019,9 @@ function renderStats() {
 
   // Golfer table
   html += `<section class="card" id="statsCard" style="${S.statsHoldH ? `min-height:${S.statsHoldH}px` : ''}">
-    <div class="card-h"><h2>Golfer Draft History</h2><span class="right faint" style="font-size:12px">${statsSpan(st)}</span><button type="button" id="statsExpand" class="icon-btn" aria-label="Expanded view" title="Expanded view"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+    <div class="card-h"><h2>Golfer Draft History</h2><span class="right faint" style="font-size:12px">${statsSpan(st)}</span></div>
     ${statsFiltersHtml(st, 'statsSearch')}
-    <div class="scroll"><table class="stats-table">
+    <div class="scroll"><table class="stats-table st-full-table">
       <thead id="statsHead">${statsHeadHtml(st)}</thead>
       <tbody id="statsRows">${out.html}</tbody>
     </table></div>
@@ -1093,7 +1067,6 @@ function renderStats() {
     ${season.winning.length ? `<div class="card-b"><div class="tv-apps-h" style="margin-top:0">Winning picks</div>${season.winning.map((w) => `<div class="win-row"><span class="win-t">${esc(w.tournament)}</span><span>${esc(w.golfer)}</span>${degenTag(w.degen)}<span class="faint num">Rd ${w.round} · pick ${w.pick}</span></div>`).join('')}</div>` : ''}`
     : `<div class="empty">Fills in automatically as the ${season.year} season is drafted and played.</div>`}
   </section>`;
-  html += renderStatsFull(st);
   return html;
 }
 
@@ -1266,8 +1239,7 @@ function render() {
   renderTabs();
   const view = $('#view');
   const focusId = document.activeElement && document.activeElement.id;
-  const caret = ['draftSearch', 'lbSearch', 'statsSearch', 'statsSearchFull'].includes(focusId) ? document.activeElement.selectionStart : null;
-  const fullScroll = $('.st-full .fo-body') ? [$('.st-full .fo-body').scrollTop, $('.st-full .fo-body').scrollLeft] : null;
+  const caret = ['draftSearch', 'lbSearch', 'statsSearch'].includes(focusId) ? document.activeElement.selectionStart : null;
   const scrollPlayers = $('.players') ? $('.players').scrollTop : 0;
   const pageY = window.scrollY;
   S._season = null;
@@ -1276,15 +1248,14 @@ function render() {
     .filter((el) => el.type !== 'file' && (el.type === 'checkbox' ? el.checked !== el.defaultChecked : el.tagName === 'SELECT' ? [...el.options].some((o) => o.selected !== o.defaultSelected) : el.value !== el.defaultValue))
     .map((el) => [el.id, el.type === 'checkbox' ? el.checked : el.value]);
   S.skipDirty = false;
-  document.documentElement.classList.toggle('overlay-open', (!!(S.teamsExpanded || S.card || S.watch) && S.route.tab === 'week') || (!!S.statsExpanded && S.route.tab === 'stats'));
+  document.documentElement.classList.toggle('overlay-open', !!(S.teamsExpanded || S.card || S.watch) && S.route.tab === 'week');
   view.innerHTML = S.route.tab === 'money' ? renderMoney() : S.route.tab === 'schedule' ? renderSchedule() : S.route.tab === 'stats' ? renderStats() : S.route.tab === 'admin' ? renderAdmin() : renderWeek();
   for (const [id, v] of dirty) {
     const el = document.getElementById(id);
-    if (!el || ['draftSearch', 'lbSearch', 'statsSearch', 'statsSearchFull'].includes(id)) continue;
+    if (!el || ['draftSearch', 'lbSearch', 'statsSearch'].includes(id)) continue;
     if (el.type === 'checkbox') el.checked = v; else el.value = v;
   }
   // Never re-focus a dropdown: on iOS that pops its picker back open.
-  if (fullScroll && $('.st-full .fo-body')) { $('.st-full .fo-body').scrollTop = fullScroll[0]; $('.st-full .fo-body').scrollLeft = fullScroll[1]; }
   if (focusId && $(`#${focusId}`) && $(`#${focusId}`).tagName !== 'SELECT') { const el = $(`#${focusId}`); el.focus({ preventScroll: true }); if (caret != null) el.setSelectionRange(caret, caret); }
   if ($('.players')) $('.players').scrollTop = scrollPlayers;
   if (Math.abs(window.scrollY - pageY) > 1) window.scrollTo(0, pageY); // background refreshes never move the page
@@ -1321,13 +1292,16 @@ document.addEventListener('click', async (e) => {
     const k = el.dataset.ssort;
     S.statsFlip = (S.statsSort || 'total') === k ? !S.statsFlip : false;
     S.statsSort = k;
-    return S.statsExpanded ? render() : redrawStatsRows();
+    return redrawStatsRows();
   }
   if (el.id === 'statsMore') { S.statsAll = true; const tb = $('#statsRows'); if (tb) { const st = draftStats(); tb.innerHTML = statsRowsHtml(st).html; el.remove(); } return; }
+  if (el.dataset.clear) {
+    // The small × in a search box: empty it, run the same update as typing, keep the keyboard up.
+    const inp = document.getElementById(el.dataset.clear);
+    if (inp) { inp.value = ''; inp.dispatchEvent(new Event('input', { bubbles: true })); const again = document.getElementById(el.dataset.clear); if (again) again.focus({ preventScroll: true }); }
+    return;
+  }
   if (el.id === 'teamsExpand') { S.teamsExpanded = true; return render(); }
-  if (el.id === 'statsExpand') { S.statsExpanded = true; return render(); }
-  if (el.id === 'statsClose') { S.statsExpanded = false; S.statsFullFilters = undefined; return render(); }
-  if (el.id === 'statsFiltersToggle') { S.statsFullFilters = !(S.statsFullFilters ?? window.innerHeight > 520); return render(); }
   if (el.id === 'teamsClose') { S.teamsExpanded = false; return render(); }
   if (el.id === 'refreshLb') { const w0 = S.route.week; S.lbLoading[w0] = false; const p = loadLb(w0, true); render(); await p; if (S.lb[w0]) S.lb[w0]._fetchedAt = Date.now(); toast('Leaderboard refreshed'); return render(); }
 
@@ -1447,15 +1421,6 @@ document.addEventListener('input', (e) => {
     S.msDraft[S.adminWeek] = [...document.querySelectorAll('[data-ms]')].map((i) => i.value);
   }
   if (e.target.id === 'draftSearch') { S.draftSearch = e.target.value; render(); }
-  if (e.target.id === 'statsSearchFull') {
-    // Expanded view: redraw just its rows and subtitle (and the card behind it) so typing keeps focus.
-    S.statsQuery = e.target.value;
-    const st = draftStats(), out = statsRowsHtml(st, { all: true, country: true });
-    if ($('#statsRowsFull')) $('#statsRowsFull').innerHTML = out.html;
-    if ($('#statsFullSub')) $('#statsFullSub').textContent = statsFullSub(st, out.count);
-    redrawStatsRows();
-    return;
-  }
   if (e.target.id === 'statsSearch') {
     // Redraw only the table rows so the page doesn't jump while typing.
     S.statsQuery = e.target.value;
@@ -1551,10 +1516,10 @@ function whoAmI() {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target.id === 'lbSearch') { e.target.blur(); return; } // close the phone keyboard
   if (e.key !== 'Escape') return;
-  if (S.watch) { S.watch = false; render(); } else if (S.card) { S.card = null; render(); } else if (S.teamsExpanded) { S.teamsExpanded = false; render(); } else if (S.statsExpanded) { S.statsExpanded = false; render(); }
+  if (S.watch) { S.watch = false; render(); } else if (S.card) { S.card = null; render(); } else if (S.teamsExpanded) { S.teamsExpanded = false; render(); }
 });
 let resizeT;
-window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (S.teamsExpanded || S.statsExpanded) render(); }, 150); });
+window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (S.teamsExpanded) render(); }, 150); });
 
 // ───────────────────────── No zoom ─────────────────────────
 // iPhone Safari ignores "user-scalable=no", so block its pinch gesture events directly.

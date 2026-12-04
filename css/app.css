@@ -517,37 +517,34 @@ button.tv-app { border: 0; width: 100%; text-align: left; font: inherit; cursor:
 .stats-table .st-golfer .flag { margin-right: 6px; vertical-align: -1px; }
 /* Tee time shown in the Degen leaderboard's Today column before a golfer tees off */
 .lb-tee { font-size: 12px; color: var(--ink-2); white-space: nowrap; letter-spacing: -0.2px; }
-/* Expanded Golfer Draft History */
-.st-full-filters { background: #fff; border-bottom: 1px solid var(--line); }
-.st-full-filters .filters { padding: 8px 12px; }
-.st-full-filters .search { padding: 8px 12px; }
-.st-full .fo-body .stats-table { width: 100%; border-collapse: separate; border-spacing: 0; }
-.st-full .fo-body .stats-table thead th { position: sticky; top: 0; z-index: 3; }
-.st-full .fo-body .stats-table thead th.sticky-col { z-index: 4; }
-.st-full .stats-table .st-golfer { max-width: none; white-space: nowrap; }
-.st-full .st-ctry { font-size: 12px; white-space: nowrap; }
-.st-full .note { background: #fff; border-top: 1px solid var(--line); margin: 0; }
-.st-full tbody td.sticky-col { background: #fff; }
-.fo-head .st-ftoggle { margin-left: auto; background: transparent; color: #fff; border-color: rgba(255,255,255,.5); }
-.fo-head .st-ftoggle[aria-pressed="true"] { background: rgba(255,255,255,.18); }
-.fo-head .st-ftoggle + .btn { margin-left: 0; }
-@media (max-height: 520px) { .st-full-note { display: none; } .st-full-filters .filters { padding: 5px 12px; } .st-full-filters .search { padding: 5px 12px; } }
-/* Expanded Golfer Draft History: every column on one phone screen (no sideways scroll) */
+/* Golfer Draft History: every column on one phone screen (no sideways scroll) */
 .lbl-short { display: none; }
 @media (max-width: 600px) {
-  .st-full .fo-body { overflow-x: hidden; }
-  .st-full .st-full-table { table-layout: fixed; width: 100%; }
-  .st-full .st-full-table th, .st-full .st-full-table td { font-size: 12px; padding: 7px 2px; }
-  .st-full .st-full-table th.st-rank { width: 22px; }
-  .st-full .st-full-table th.c { width: 30px; }
-  .st-full .st-full-table th.st-sort.on { text-decoration: none; }
-  .st-full .st-full-table .st-arrow { display: none; }
-  .st-full .st-full-table th.st-sort.on { background: var(--navy); }
-  .st-full .st-ctry { display: none; }
-  .st-full .st-golfer { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 4px; }
-  .st-full .st-golfer .flag { width: 14px; height: 10px; margin-right: 3px; }
-  .st-full .nm-full, .st-full .lbl-full { display: none; }
-  .st-full .nm-short, .st-full .lbl-short { display: inline; }
-  .st-full .stats-table td.st-heat { min-width: 0; }
-  .st-full td.num.faint { font-size: 11px; }
+  #statsCard .scroll { overflow-x: hidden; }
+  .st-full-table { table-layout: fixed; width: 100%; }
+  .st-full-table th, .st-full-table td { font-size: 12px; padding: 7px 2px; }
+  .st-full-table th.st-rank { width: 22px; }
+  .st-full-table th.c { width: 30px; }
+  .st-full-table th.st-sort.on { text-decoration: none; }
+  .st-full-table .st-arrow { display: none; }
+  .st-full-table th.st-sort.on { background: var(--navy); }
+  .st-full-table .st-ctry { display: none; }
+  .st-full-table .st-golfer { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 4px; }
+  .st-full-table .st-golfer .flag { width: 14px; height: 10px; margin-right: 3px; }
+  .st-full-table .nm-full, .st-full-table .lbl-full { display: none; }
+  .st-full-table .nm-short, .st-full-table .lbl-short { display: inline; }
+  .st-full-table td.st-heat { min-width: 0; }
+  .st-full-table td.num.faint { font-size: 11px; }
 }
+
+.st-full-table .st-ctry { font-size: 12px; white-space: nowrap; }
+.st-full-table .st-golfer { white-space: nowrap; }
+.st-full-table .sticky-col { position: static; }
+
+/* Small × to clear a search box (hidden while the box is empty) */
+.search-box { position: relative; flex: 1; min-width: 0; display: flex; }
+.search-box input { flex: 1; min-width: 0; padding-right: 36px; }
+.search-box input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
+.search-x { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; border: 0; border-radius: 50%; background: transparent; color: var(--ink-3); font-size: 20px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
+.search-x:hover, .search-x:focus-visible { color: var(--ink); background: #EEF1F5; outline: none; }
+.search-box input:placeholder-shown + .search-x { display: none; }
