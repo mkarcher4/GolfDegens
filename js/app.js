@@ -650,12 +650,13 @@ function renderMMGW(ds, lb) {
 
 // ── FRL card: round-1 board ──
 function renderFrlCard(ds, sw, res, players, own) {
-  if (sw.noFrl) {
+  // No-FRL weeks still show the round-1 leaderboard, just without a winner or any money.
+  const r1 = players.filter((p) => p.rounds && p.rounds[0] && p.rounds[0].toPar != null);
+  if (!r1.length && sw.noFrl) {
     return `<section class="card"><div class="card-h"><h2>First Round Leader</h2></div><div class="card-b">
       <div class="muted">No FRL this week</div>
     </div></section>`;
   }
-  const r1 = players.filter((p) => p.rounds && p.rounds[0] && p.rounds[0].toPar != null);
   if (!r1.length) {
     return `<section class="card"><div class="card-h"><h2>First Round Leader</h2></div><div class="card-b">
       <div class="muted">$${sw.frlStake ?? S.config.frlBase} per Degen to whoever drafts the <b>solo</b> leader after Round 1. A tie between drafted golfers splits the pot; if any tied leader is Undrafted, nobody wins and it rolls over +$${S.config.frlStep}.</div>
@@ -666,7 +667,7 @@ function renderFrlCard(ds, sw, res, players, own) {
   const posOf = (p) => r1.filter((q) => r1Score(q) < r1Score(p)).length + 1;
   const tied = (p) => r1.filter((q) => r1Score(q) === r1Score(p)).length > 1;
   const sorted = r1.filter((p) => posOf(p) <= 3).sort((a, b) => r1Score(a) - r1Score(b) || (b.rounds[0].holes - a.rounds[0].holes) || a.order - b.order);
-  const winners = new Set(res.frlFinal ? res.frlLeaders.map((x) => x.key) : []);
+  const winners = new Set(!sw.noFrl && res.frlFinal ? res.frlLeaders.map((x) => x.key) : []);
   const rows = sorted.map((p) => {
     const d = own.reg.get(p.key);
     const r0 = p.rounds[0];
@@ -676,7 +677,7 @@ function renderFrlCard(ds, sw, res, players, own) {
   return `<section class="card"><div class="card-h"><h2>First Round Leader</h2></div>
     <table class="frl-table"><colgroup><col class="c-pos"><col class="c-golfer"><col class="c-par"><col class="c-degen"><col class="c-thru"></colgroup>
       <thead><tr><th>Pos</th><th>Golfer</th><th class="c">Score</th><th>Degen</th><th class="c">Thru</th></tr></thead><tbody>${rows}</tbody></table>
-    <div class="note">Top 3 and ties after Round 1.</div></section>`;
+    <div class="note">Top 3 and ties after Round 1.${sw.noFrl ? ' No FRL this week, so this doesn’t count toward winnings.' : ''}</div></section>`;
 }
 
 // ── Degen leaderboard ──
