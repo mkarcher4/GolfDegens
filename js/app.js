@@ -924,14 +924,17 @@ function redrawStatsRows() {
 // Sortable column headers; the active one shows an arrow.
 function statsHeadHtml(st, opts = {}) {
   const sort = S.statsSort || 'total';
-  const th = (key, label, cls = 'c', title = '') => {
+  // In the expanded view, long headers get a short form for narrow phones.
+  const SHORT = { Total: 'Tot', 'Avg Rd': 'Avg', Wins: 'W' };
+  const th = (key, label0, cls = 'c', title = '') => {
+    const label = opts.country && SHORT[label0] ? `<span class="lbl-full">${label0}</span><span class="lbl-short">${SHORT[label0]}</span>` : label0;
     const on = sort === key;
     const arrow = on ? `<span class="st-arrow">${(key === 'name' || key === 'avg') !== !!S.statsFlip ? '▲' : '▼'}</span>` : '';
     return `<th class="${cls} st-sort ${on ? 'on' : ''}" data-ssort="${key}" ${title ? `title="${title}"` : ''} aria-sort="${on ? 'ascending' : 'none'}">${label}${arrow}</th>`;
   };
   const { ds } = statsSel();
   const who = ds ? ds.join(' + ') : '';
-  return `<tr><th>#</th>${th('name', 'Golfer', 'sticky-col')}${opts.country ? '<th>Ctry</th>' : ''}${th('total', ds && ds.length === 1 ? ds[0] : 'Total', 'c', ds ? `Times drafted by ${who}` : 'Times drafted')}${th('avg', 'Avg Rd', 'c', ds ? `Average draft round (${who})` : 'Average draft round')}
+  return `<tr><th class="st-rank">#</th>${th('name', 'Golfer', 'sticky-col')}${opts.country ? '<th class="st-ctry">Ctry</th>' : ''}${th('total', ds && ds.length === 1 ? ds[0] : 'Total', 'c', ds ? `Times drafted by ${who}` : 'Times drafted')}${th('avg', 'Avg Rd', 'c', ds ? `Average draft round (${who})` : 'Average draft round')}
     ${statsDegenCols().map((d) => th(`d${d}`, d)).join('')}
     ${statsYearCols(st).map((y) => th(`y${y}`, y)).join('')}${th('wins', 'Wins', 'c', 'Tournaments won while drafted')}</tr>`;
 }
@@ -981,7 +984,7 @@ function statsRowsHtml(st, opts = {}) {
   const dsel = statsSel().ds, dSel = dsel && dsel.length === 1 ? dsel[0] : null;
   const html = show.map((r, i) => `<tr>
       <td class="num faint">${i + 1}</td>
-      <td class="sticky-col st-golfer">${countryFlag(golferCountry(r))}${esc(r.golfer)}</td>${ctryCell(r)}
+      <td class="sticky-col st-golfer" title="${esc(r.golfer)}">${countryFlag(golferCountry(r))}${opts.country ? `<span class="nm-full">${esc(r.golfer)}</span><span class="nm-short">${esc(shortName(r.golfer))}</span>` : esc(r.golfer)}</td>${ctryCell(r)}
       <td class="c num ${dSel ? 'st-heat' : ''}" style="${dSel ? heat(r.by[dSel], max[dSel]) : ''}"><b>${statsPicks(r)}</b></td>
       <td class="c num">${statsAvg(r) ?? '–'}</td>
       ${statsDegenCols().map((d) => `<td class="c num st-heat" style="${heat(r.by[d], max[d])}">${r.by[d] || ''}</td>`).join('')}
@@ -1025,7 +1028,7 @@ function renderStatsFull(st) {
       <thead>${statsHeadHtml(st, { country: true })}</thead>
       <tbody id="statsRowsFull">${out.html}</tbody>
     </table></div>
-    <div class="note st-full-note">Tap a column header to sort.</div>
+    <div class="note st-full-note">Tap a column header to sort; the dark header is the current sort.</div>
   </div>`;
 }
 

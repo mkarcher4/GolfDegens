@@ -532,3 +532,22 @@ button.tv-app { border: 0; width: 100%; text-align: left; font: inherit; cursor:
 .fo-head .st-ftoggle[aria-pressed="true"] { background: rgba(255,255,255,.18); }
 .fo-head .st-ftoggle + .btn { margin-left: 0; }
 @media (max-height: 520px) { .st-full-note { display: none; } .st-full-filters .filters { padding: 5px 12px; } .st-full-filters .search { padding: 5px 12px; } }
+/* Expanded Golfer Draft History: every column on one phone screen (no sideways scroll) */
+.lbl-short { display: none; }
+@media (max-width: 600px) {
+  .st-full .fo-body { overflow-x: hidden; }
+  .st-full .st-full-table { table-layout: fixed; width: 100%; }
+  .st-full .st-full-table th, .st-full .st-full-table td { font-size: 12px; padding: 7px 2px; }
+  .st-full .st-full-table th.st-rank { width: 22px; }
+  .st-full .st-full-table th.c { width: 30px; }
+  .st-full .st-full-table th.st-sort.on { text-decoration: none; }
+  .st-full .st-full-table .st-arrow { display: none; }
+  .st-full .st-full-table th.st-sort.on { background: var(--navy); }
+  .st-full .st-ctry { display: none; }
+  .st-full .st-golfer { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 4px; }
+  .st-full .st-golfer .flag { width: 14px; height: 10px; margin-right: 3px; }
+  .st-full .nm-full, .st-full .lbl-full { display: none; }
+  .st-full .nm-short, .st-full .lbl-short { display: inline; }
+  .st-full .stats-table td.st-heat { min-width: 0; }
+  .st-full td.num.faint { font-size: 11px; }
+}
