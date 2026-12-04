@@ -1,3 +1,10 @@
+/* Karla (self-hosted, SIL Open Font License). size-adjust keeps it as readable as the old system font. */
+@font-face { font-family: 'Karla'; src: url(/fonts/karla-latin-400-normal.woff2) format('woff2'); font-weight: 400; font-style: normal; font-display: swap; size-adjust: 105%; }
+@font-face { font-family: 'Karla'; src: url(/fonts/karla-latin-500-normal.woff2) format('woff2'); font-weight: 500; font-style: normal; font-display: swap; size-adjust: 105%; }
+@font-face { font-family: 'Karla'; src: url(/fonts/karla-latin-600-normal.woff2) format('woff2'); font-weight: 600; font-style: normal; font-display: swap; size-adjust: 105%; }
+@font-face { font-family: 'Karla'; src: url(/fonts/karla-latin-700-normal.woff2) format('woff2'); font-weight: 700; font-style: normal; font-display: swap; size-adjust: 105%; }
+@font-face { font-family: 'Karla'; src: url(/fonts/karla-latin-800-normal.woff2) format('woff2'); font-weight: 800; font-style: normal; font-display: swap; size-adjust: 105%; }
+
 :root {
   --navy: #0A1F3C;
   --navy-2: #13305A;
@@ -15,7 +22,7 @@
   --card: #FFFFFF;
   --radius: 12px;
   --tabbar-h: 58px;
-  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font: 'Karla', -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 * { box-sizing: border-box; }
@@ -655,3 +662,12 @@ tr.cut-line span { font-size: 11px; font-weight: 800; letter-spacing: .4px; text
 .profiles { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
 .pf-fav .st-dots { position: static; display: inline-flex; gap: 2px; vertical-align: 1px; margin-left: 3px; }
 #statsRows td.st-golfer { cursor: pointer; }
+
+/* Even-width digits so scores and money line up */
+.num, td.num, .pot .amt, .pf-stat b { font-variant-numeric: tabular-nums; }
+/* Hole In Ones log: fits a phone screen, long names wrap */
+.hio-table { width: 100%; table-layout: fixed; }
+.hio-table th, .hio-table td { white-space: normal; overflow-wrap: anywhere; padding-left: 6px; padding-right: 6px; }
+.hio-table th:nth-child(1), .hio-table td:nth-child(1) { width: 17%; }
+.hio-table th:nth-child(2), .hio-table td:nth-child(2) { width: 31%; }
+.hio-table th:nth-child(3), .hio-table td:nth-child(3) { width: 18%; white-space: nowrap; }
