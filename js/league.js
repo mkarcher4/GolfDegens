@@ -438,6 +438,7 @@ export function effectiveResults(rec) {
     frlLeaders: o.frl != null ? asList(o.frl) : auto.frlLeaders || [],
     dfl: o.dfl != null ? asList(o.dfl) : auto.dfl || [],
     mmgw: o.mmgw != null ? (o.mmgw === 'none' ? [] : [].concat(o.mmgw)) : (auto.mmgw || []),
+    hios: o.hios != null ? (o.hios === 'none' ? [] : [].concat(o.hios)) : (auto.hios || []),
     overridden: { winner: o.winner != null, frl: o.frl != null, dfl: o.dfl != null, mmgw: o.mmgw != null },
   };
 }
@@ -481,7 +482,8 @@ export function mmgwFor(degenPicks, lb, fmt) {
 export function computeSeason(tournaments, records, config, opts = {}) {
   const degens = config.degens;
   const N = degens.length;
-  const table = Object.fromEntries(degens.map((d) => [d, { degen: d, wins: 0, frls: 0, dfls: 0, mmgws: 0, winnings: 0, net: 0 }]));
+  const table = Object.fromEntries(degens.map((d) => [d, { degen: d, wins: 0, frls: 0, dfls: 0, mmgws: 0, hios: 0, winnings: 0, net: 0 }]));
+  const hioFund = { count: 0, paid: 0, list: [] };
   const weeks = [];
   let frlStake = Number(config.frlBase);
 
@@ -501,7 +503,8 @@ export function computeSeason(tournaments, records, config, opts = {}) {
   for (const t of tournaments) {
     // opts.onlyYear: count money/wins only for that year's tournaments (FRL rollovers still carry through).
     tbl = !opts.onlyYear || Number(String(t.start).slice(0, 4)) === opts.onlyYear
-      ? table : Object.fromEntries(degens.map((d) => [d, { wins: 0, frls: 0, dfls: 0, mmgws: 0, winnings: 0, net: 0 }]));
+      ? table : Object.fromEntries(degens.map((d) => [d, { wins: 0, frls: 0, dfls: 0, mmgws: 0, hios: 0, winnings: 0, net: 0 }]));
+    const counted = tbl === table;
     const rec = records[t.week] || {};
     const fmt = weekFormat(t, rec);
     const picks = rec.picks || [];
@@ -516,8 +519,22 @@ export function computeSeason(tournaments, records, config, opts = {}) {
       golfFrl: res.frlLeaders.map((p) => p.name), golfFrlFlags: res.frlLeaders.map((p) => p.flag || null), frlDegens: [],
       dfl: res.dfl.map((p) => p.name), dflDegens: [],
       final: res.final, frlFinal: res.frlFinal, drafted, frlRolled: false, noFrl: !frlActive(t, rec),
-      mmgwStake: Number(rec.mmgwStake) > 0 ? Number(rec.mmgwStake) : 0, mmgwDegens: [],
+      mmgwStake: Number(rec.mmgwStake) > 0 ? Number(rec.mmgwStake) : 0, mmgwDegens: [], hios: [],
     };
+
+    // HIO fund: a drafted golfer's ace pays its Degen $round from each other Degen (R1 $1 … R4 $4).
+    // Counted as soon as it happens — no need to wait for the tournament to finish.
+    if (drafted) {
+      for (const h of res.hios || []) {
+        const d = own.reg.get(h.key) || own.dfl.get(h.key);
+        const stake = hioStake(Number(h.round));
+        if (!d || !stake) continue;
+        settle('hio', stake, [d]);
+        tbl[d].hios++;
+        w.hios.push({ ...h, degen: d, stake });
+        if (counted) { hioFund.count++; hioFund.paid += stake * (N - 1); hioFund.list.push({ week: t.week, ...h, degen: d, stake }); }
+      }
+    }
 
     if (drafted && res.final && res.winner) {
       const d = own.reg.get(res.winner.key);
@@ -568,7 +585,7 @@ export function computeSeason(tournaments, records, config, opts = {}) {
   }
 
   const standings = Object.values(table).sort((a, b) => b.winnings - a.winnings || b.wins - a.wins || a.degen.localeCompare(b.degen));
-  return { standings, weeks, nextFrlStake: frlStake };
+  return { standings, weeks, nextFrlStake: frlStake, hioFund };
 }
 
 // Live FRL stake for a given week (what's riding on it right now).
@@ -980,3 +997,16 @@ export function mmgwResult(picks, lb, fmt, degens) {
   const best = Math.min(...vals);
   return { winners: degens.filter((d) => scores[d] === best), scores, best };
 }
+
+// Holes-in-one from the hole-by-hole cards (extractScorecards): one entry per ace, rounds 1–4.
+export function holeInOnes(cards) {
+  const out = [];
+  for (const [key, p] of Object.entries((cards && cards.players) || {})) {
+    (p.r || []).forEach((holes, ri) => (holes || []).forEach((cell, hi) => {
+      if (cell && Number(cell[0]) === 1 && ri <= 3) out.push({ key, name: p.name, round: ri + 1, hole: hi + 1 });
+    }));
+  }
+  return out.sort((a, b) => a.round - b.round || a.hole - b.hole || a.name.localeCompare(b.name));
+}
+// HIO payout per Degen by round: $1 in R1 … $4 in R4.
+export const hioStake = (round) => (round >= 1 && round <= 4 ? round : 0);

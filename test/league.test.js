@@ -500,3 +500,23 @@ test('mmgwResult picks the lowest index; cut teams cannot win', () => {
   const r = L.mmgwResult(picks, lb, fmt, ['CC', 'GW', 'JR']);
   assert.deepEqual(r.winners, ['CC']);
 });
+
+test('HIO fund: aces found on the cards pay $round from each other Degen', () => {
+  const cards = { players: {
+    'a': { name: 'A', r: [[null, [1, -2]], [], [], [[1, -2]]] },        // R1 hole 2, R4 hole 1
+    'b': { name: 'B', r: [[[3, 0]], [[2, -1]], [], []] },
+  } };
+  const hios = L.holeInOnes(cards);
+  assert.deepEqual(hios.map((h) => [h.key, h.round, h.hole]), [['a', 1, 2], ['a', 4, 1]]);
+  const phx = schedule.find((x) => x.week === 4);
+  const rec = { picks: [{ degen: 'MK', golfer: { name: 'A' } }, { degen: 'CC', golfer: { name: 'B' } }], result: { hios } };
+  const s = L.computeSeason([phx], { 4: rec }, cfg);
+  const g = (d) => s.standings.find((r) => r.degen === d);
+  assert.equal(g('MK').hios, 2);
+  assert.equal(g('MK').winnings, (1 + 4) * 5);          // R1 $1 ×5 + R4 $4 ×5
+  assert.equal(g('CC').net, -(1 + 4));
+  assert.deepEqual([s.hioFund.count, s.hioFund.paid], [2, 25]);
+  // Undrafted aces pay nothing.
+  const s2 = L.computeSeason([phx], { 4: { ...rec, picks: rec.picks.slice(1) } }, cfg);
+  assert.equal(s2.hioFund.count, 0);
+});

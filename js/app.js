@@ -546,6 +546,10 @@ function renderScorecard(ds, own) {
   const effRes = L.effectiveResults(rec(c.week));
   const frlBadge = !swk.noFrl && effRes.frlFinal && effRes.frlLeaders.some((x) => x.key === key) ? FRL_BADGE : '';
   const d = c.data;
+  // Black HIO badge when the golfer made a hole-in-one in the round being shown.
+  const cr = d && d.rounds && d.rounds[c.round - 1];
+  const aces = cr ? cr.holes.filter((h) => h.strokes === 1).map((h) => h.hole) : [];
+  const hioBadge = aces.length ? `<span class="hio-badge" title="Hole-in-one on ${aces.map((h) => `#${h}`).join(', ')}">HIO</span>` : '';
   let body;
   if (c.error) body = `<div class="empty">${esc(c.error)}</div>`;
   else if (!d) body = '<div class="empty">Loading scorecard…</div>';
@@ -563,7 +567,7 @@ function renderScorecard(ds, own) {
   <div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(c.name)} scorecard">
     <div class="sheet-grab" data-close-card></div>
     <div class="sheet-head">
-      <div class="sheet-title"><div class="sheet-name">${pFlag(pl, 'lg')}${esc(c.name)}${moon}${frlBadge}</div>
+      <div class="sheet-title"><div class="sheet-name">${pFlag(pl, 'lg')}${esc(c.name)}${moon}${frlBadge}${hioBadge}</div>
         <div class="sheet-sub">${pl && pl.country ? `<span class="muted">${esc(pl.country)}</span>` : ''}${owner ? degenTag(owner) : '<span class="undrafted">Undrafted</span>'}${pl && pl.pos && pl.pos !== '–' ? ` <span class="muted">${esc(pl.pos)}</span>` : ''}${pl && pl.toPar != null ? ` ${scoreCell(pl.toPar)}` : ''}</div></div>
       <button class="btn sm" type="button" data-close-card>Close</button>
     </div>
@@ -819,7 +823,7 @@ function renderMoney() {
   const leader = s.standings[0];
   // Sortable: tap a header (tap again to flip). Default is most winnings.
   const msort = S.moneySort || 'winnings';
-  const mval = { degen: null, wins: (r) => r.wins, frls: (r) => r.frls, mmgws: (r) => r.mmgws || 0, dfls: (r) => r.dfls, winnings: (r) => r.winnings, net: (r) => r.net };
+  const mval = { degen: null, wins: (r) => r.wins, frls: (r) => r.frls, mmgws: (r) => r.mmgws || 0, hios: (r) => r.hios || 0, dfls: (r) => r.dfls, winnings: (r) => r.winnings, net: (r) => r.net };
   const sorted = [...s.standings].sort((a, b) => {
     const f = S.moneyFlip ? -1 : 1;
     if (msort === 'degen') return f * a.degen.localeCompare(b.degen);
@@ -831,13 +835,17 @@ function renderMoney() {
     return `<th class="${cls} st-sort ${on ? 'on' : ''}" data-msort="${key}"${title ? ` title="${title}"` : ''}>${label}${arrow}</th>`;
   };
   // Even widths: Degen, then equal count columns, then two equal money columns.
-  const nCounts = anyDfl ? 4 : 3;
-  const colgroup = `<colgroup><col style="width:17%">${Array.from({ length: nCounts }, () => `<col style="width:${(51 / nCounts).toFixed(2)}%">`).join('')}<col style="width:16%"><col style="width:16%"></colgroup>`;
+  const nCounts = anyDfl ? 5 : 4;
+  // MMGW's header is the longest word, so it gets a touch more room than the other count columns.
+  const shares = [1, 1, 1.3, 1, ...(anyDfl ? [1] : [])];
+  const tot = shares.reduce((x, y) => x + y, 0);
+  const colgroup = `<colgroup><col style="width:16%">${shares.map((w) => `<col style="width:${((52 * w) / tot).toFixed(2)}%">`).join('')}<col style="width:16%"><col style="width:16%"></colgroup>`;
   const rows = sorted.map((r) => `<tr class="${r.degen === S.me ? 'me' : ''} ${r === leader && r.winnings > 0 ? 'leader' : ''}">
     <td class="sticky-col">${degenTag(r.degen)}</td>
     <td class="c num">${r.wins}</td>
     <td class="c num">${r.frls}</td>
     <td class="c num">${r.mmgws || 0}</td>
+    <td class="c num">${r.hios || 0}</td>
     ${anyDfl ? `<td class="c num">${r.dfls}</td>` : ''}
     <td class="r num amt">${money(r.winnings)}</td>
     <td class="r num ${r.net > 0 ? 'pos-amt' : r.net < 0 ? 'neg-amt' : ''}">${r.net > 0 ? '+' : ''}${money(r.net)}</td>
@@ -851,15 +859,16 @@ function renderMoney() {
   <div class="pots">
     <div class="pot"><div class="lbl">Season leader</div><div class="amt">${leader && leader.winnings > 0 ? esc(leader.degen) : '—'}</div><div class="who">${leader && leader.winnings > 0 ? `${money(leader.winnings)} won` : 'No money won yet'}</div></div>
     <div class="pot"><div class="lbl">Tournaments settled</div><div class="amt num">${played} <small>of ${S.tournaments.length}</small></div></div>
+    <div class="pot"><div class="lbl">HIO fund</div><div class="amt num">${s.hioFund.count} <small>${s.hioFund.count === 1 ? 'ace' : 'aces'} · ${money(s.hioFund.paid)} paid</small></div></div>
     <div class="pot ${curW && curW.noFrl ? '' : frlNow > S.config.frlBase ? 'rolled' : ''}"><div class="lbl">FRL pot</div>${curW && curW.noFrl ? '<div class="amt"><small>No FRL</small></div>' : `<div class="amt num">$${frlNow * (N - 1)} <small>$${frlNow}/Degen</small></div>`}</div>
   </div>
   <section class="card">
     <div class="card-h"><h2>Season Money Leaderboard</h2></div>
     <div class="scroll"><table class="money">
-      ${colgroup}<thead><tr>${mth('degen', 'Degen', 'sticky-col m-degen')}${mth('wins', 'Wins', 'c m-n')}${mth('frls', 'FRLs', 'c m-n')}${mth('mmgws', 'MMGW', 'c m-n m-mm', 'MMGW wins')}${anyDfl ? mth('dfls', 'DFL', 'c m-n') : ''}${mth('winnings', '<span class="lbl-full">Winnings</span><span class="lbl-short">Won</span>', 'r m-amt')}${mth('net', 'Net', 'r m-amt')}</tr></thead>
+      ${colgroup}<thead><tr>${mth('degen', 'Degen', 'sticky-col m-degen')}${mth('wins', 'Wins', 'c m-n')}${mth('frls', 'FRLs', 'c m-n')}${mth('mmgws', 'MMGW', 'c m-n m-mm', 'MMGW wins')}${mth('hios', 'HIO', 'c m-n', 'Holes-in-one')}${anyDfl ? mth('dfls', 'DFL', 'c m-n') : ''}${mth('winnings', '<span class="lbl-full">Winnings</span><span class="lbl-short">Won</span>', 'r m-amt')}${mth('net', 'Net', 'r m-amt')}</tr></thead>
       <tbody>${rows}</tbody>
     </table></div>
-    <div class="note"><b>Winnings</b> (Won) = money collected from the other Degens. <b>Net</b> = winnings minus stakes paid out on pots you didn't win (all six nets add up to $0).</div>
+    <div class="note"><b>Winnings</b> (Won) = money collected from the other Degens. <b>HIO</b> = holes-in-one by a Degen’s golfer: $1 from each Degen in round 1, $2 in round 2, $3 in round 3, $4 in round 4. <b>Net</b> = winnings minus stakes paid out on pots you didn't win (all six nets add up to $0).</div>
   </section>`;
 }
 
