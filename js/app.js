@@ -515,6 +515,9 @@ function renderScorecard(ds, own) {
   const key = L.nameKey(c.name);
   const owner = own.reg.get(key) || own.dfl.get(key);
   const moon = moonKeys(c.week).has(key) ? MOON : '';
+  const swk = season().weeks.find((x) => x.week === c.week) || {};
+  const effRes = L.effectiveResults(rec(c.week));
+  const frlBadge = !swk.noFrl && effRes.frlFinal && effRes.frlLeaders.some((x) => x.key === key) ? FRL_BADGE : '';
   const d = c.data;
   let body;
   if (c.error) body = `<div class="empty">${esc(c.error)}</div>`;
@@ -533,7 +536,7 @@ function renderScorecard(ds, own) {
   <div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(c.name)} scorecard">
     <div class="sheet-grab" data-close-card></div>
     <div class="sheet-head">
-      <div class="sheet-title"><div class="sheet-name">${pFlag(pl, 'lg')}${esc(c.name)}${moon}</div>
+      <div class="sheet-title"><div class="sheet-name">${pFlag(pl, 'lg')}${esc(c.name)}${moon}${frlBadge}</div>
         <div class="sheet-sub">${pl && pl.country ? `<span class="muted">${esc(pl.country)}</span>` : ''}${owner ? degenTag(owner) : '<span class="undrafted">Undrafted</span>'}${pl && pl.pos && pl.pos !== '–' ? ` <span class="muted">${esc(pl.pos)}</span>` : ''}${pl && pl.toPar != null ? ` ${scoreCell(pl.toPar)}` : ''}</div></div>
       <button class="btn sm" type="button" data-close-card>Close</button>
     </div>
@@ -668,7 +671,9 @@ function renderMMGW(ds, lb) {
   let rank = 0, last = null;
   const body = rows.map((x, i) => {
     if (!x.m.cut && x.m.score !== last) { rank = i + 1; last = x.m.score; }
-    return `<tr class="${x.d === S.me ? 'me' : ''}"><td class="rank num">${x.m.cut || x.m.score == null ? '' : rank}</td><td>${degenTag(x.d)}</td><td class="r">${x.m.cut ? '<span class="cut-badge">CUT</span>' : scoreCell(x.m.score)}</td></tr>`;
+    const counting = x.m.counted.map((k) => ((lb && lb.players) || []).find((p) => p.key === k)).filter(Boolean);
+    const flags = counting.map((p) => (p.flag ? `<img class="flag sm" src="${esc(p.flag)}" alt="" title="${esc(`${p.name} ${L.fmtToPar(p.toPar)}`)}" loading="lazy" onerror="this.remove()">` : '')).join('');
+    return `<tr class="${x.d === S.me ? 'me' : ''}"><td class="rank num">${x.m.cut || x.m.score == null ? '' : rank}</td><td class="mm-degen">${degenTag(x.d)}${flags ? `<span class="mm-flags">${flags}</span>` : ''}</td><td class="r">${x.m.cut ? '<span class="cut-badge">CUT</span>' : scoreCell(x.m.score)}</td></tr>`;
   }).join('');
   return `<section class="card">
     <div class="card-h"><h2>MMGW Index</h2><span class="right faint" style="font-size:12px">Best ${fmt.mmgwCount}${fmt.dfl ? ' (all 4)' : ` of ${fmt.rounds}`}</span></div>

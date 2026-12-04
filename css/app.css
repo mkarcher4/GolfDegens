@@ -455,3 +455,9 @@ button.tv-app { border: 0; width: 100%; text-align: left; font: inherit; cursor:
 .flag.sm { width: 13px; height: 10px; margin-right: 3px; vertical-align: 0; }
 .flag.lg { width: 26px; height: 19px; margin-right: 9px; vertical-align: -2px; }
 @media (max-width: 600px) { .lb-table .flag, .frl-table .flag, .team-table .flag { width: 15px; height: 11px; margin-right: 4px; } }
+
+/* MMGW: flags of the counting golfers next to each Degen */
+.mmgw td.mm-degen { display: flex; align-items: center; gap: 8px; }
+.mm-flags { display: inline-flex; align-items: center; gap: 3px; flex-wrap: wrap; }
+.mm-flags .flag.sm { width: 16px; height: 12px; margin: 0; }
+.sheet-name .frl-badge { font-size: 10.5px; vertical-align: 3px; }
