@@ -262,7 +262,7 @@ function renderPots(ds, sw, res, players, own, ev) {
     frlCls = owners.length && owners.every(Boolean) ? 'won' : 'rolled';
   }
   const frlAmt = sw.noFrl
-    ? '<div class="amt no-frl">No FRL</div>'
+    ? '<div class="amt"><small>No FRL</small></div>'
     : `<div class="amt num">$${frl * (N - 1)} <small>$${frl}/Degen</small></div>`;
   let html = `<div class="pots">
     <div class="pot ${mainCls}"><div class="lbl">Winner pot</div><div class="amt num">$${stake * (N - 1)} <small>$${stake}/Degen</small></div></div>
@@ -758,7 +758,7 @@ function renderMoney() {
   <div class="pots">
     <div class="pot"><div class="lbl">Season leader</div><div class="amt">${leader && leader.winnings > 0 ? esc(leader.degen) : '—'}</div><div class="who">${leader && leader.winnings > 0 ? `${money(leader.winnings)} won` : 'No money won yet'}</div></div>
     <div class="pot"><div class="lbl">Tournaments settled</div><div class="amt num">${played} <small>of ${S.tournaments.length}</small></div></div>
-    <div class="pot ${frlNow > S.config.frlBase ? 'rolled' : ''}"><div class="lbl">FRL pot${curW && curW.noFrl ? ' (off this week)' : ' this week'}</div><div class="amt num">$${frlNow * (N - 1)} <small>$${frlNow}/Degen</small></div>${curW && curW.noFrl ? '<div class="who">Multi-course event — carries over</div>' : ''}</div>
+    <div class="pot ${curW && curW.noFrl ? '' : frlNow > S.config.frlBase ? 'rolled' : ''}"><div class="lbl">FRL pot</div>${curW && curW.noFrl ? '<div class="amt"><small>No FRL</small></div>' : `<div class="amt num">$${frlNow * (N - 1)} <small>$${frlNow}/Degen</small></div>`}</div>
   </div>
   <section class="card">
     <div class="card-h"><h2>Season Money Leaderboard</h2></div>
