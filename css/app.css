@@ -546,3 +546,12 @@ button.tv-app { border: 0; width: 100%; text-align: left; font: inherit; cursor:
 .search-x { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; border: 0; border-radius: 50%; background: transparent; color: var(--ink-3); font-size: 20px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
 .search-x:hover, .search-x:focus-visible { color: var(--ink); background: #EEF1F5; outline: none; }
 .search-box input:placeholder-shown + .search-x { display: none; }
+/* Win dots inside a Degen's square in Golfer Draft History */
+.stats-table td.st-heat, .st-full-table td.c { position: relative; }
+.st-dots { position: absolute; left: 0; right: 0; bottom: 3px; display: flex; justify-content: center; align-items: center; gap: 2px; line-height: 1; pointer-events: none; }
+.st-dot { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: #F2B705; box-shadow: 0 0 0 1px rgba(255,255,255,.9); }
+.st-dots em { font-style: normal; font-size: 9px; font-weight: 800; color: #B8860B; }
+td[style*="color:#fff"] .st-dots em { color: #FFE08A; }
+.st-dot-key { vertical-align: 1px; margin: 0 2px; }
+.stats-table tbody td { padding-top: 4px; padding-bottom: 11px; }
+@media (max-width: 600px) { .st-full-table tbody td { padding-top: 4px; padding-bottom: 11px; } }

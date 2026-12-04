@@ -885,6 +885,17 @@ function statsYearVal(r, y) {
   const { ds } = statsSel();
   return ds ? ds.reduce((a, d) => a + ((r.yb && r.yb[y] && r.yb[y].by[d]) || 0), 0) : (r.years[y] || 0);
 }
+// Tournament wins a Degen had with this golfer, in the selected years.
+function degenWins(r, d) {
+  const { ys } = statsSel();
+  return Object.entries(r.winsYD || {}).reduce((a, [yy, m]) => a + (!ys || ys.includes(String(yy)) ? m[d] || 0 : 0), 0);
+}
+// One small gold dot per win at the foot of the Degen's square (5+ shows the count).
+function winDots(n) {
+  if (!n) return '';
+  const label = `${n} win${n === 1 ? '' : 's'}`;
+  return `<span class="st-dots" title="${label}" aria-label="${label}">${n > 4 ? `<i class="st-dot"></i><em>${n}</em>` : '<i class="st-dot"></i>'.repeat(n)}</span>`;
+}
 function statsWins(r) {
   const { ds, ys } = statsSel();
   if (!ds) return r.wins;
@@ -936,7 +947,7 @@ function statsHeadHtml(st, opts = { country: true }) {
   const who = ds ? ds.join(' + ') : '';
   return `<tr><th class="st-rank">#</th>${th('name', 'Golfer', 'sticky-col')}${opts.country ? '<th class="st-ctry">Ctry</th>' : ''}${th('total', ds && ds.length === 1 ? ds[0] : 'Total', 'c', ds ? `Times drafted by ${who}` : 'Times drafted')}${th('avg', 'Avg Rd', 'c', ds ? `Average draft round (${who})` : 'Average draft round')}
     ${statsDegenCols().map((d) => th(`d${d}`, d)).join('')}
-    ${statsYearCols(st).map((y) => th(`y${y}`, y)).join('')}${th('wins', 'Wins', 'c', 'Tournaments won while drafted')}</tr>`;
+    ${statsYearCols(st).map((y) => th(`y${y}`, y)).join('')}</tr>`;
 }
 // Country chips, most-drafted countries first (by golfers in the table for the current Degen/year).
 function statsCountryChips(st) {
@@ -985,12 +996,11 @@ function statsRowsHtml(st, opts = { country: true }) {
   const html = show.map((r, i) => `<tr>
       <td class="num faint">${i + 1}</td>
       <td class="sticky-col st-golfer" title="${esc(r.golfer)}">${countryFlag(golferCountry(r))}${opts.country ? `<span class="nm-full">${esc(r.golfer)}</span><span class="nm-short">${esc(shortName(r.golfer))}</span>` : esc(r.golfer)}</td>${ctryCell(r)}
-      <td class="c num ${dSel ? 'st-heat' : ''}" style="${dSel ? heat(r.by[dSel], max[dSel]) : ''}"><b>${statsPicks(r)}</b></td>
+      <td class="c num ${dSel ? 'st-heat' : ''}" style="${dSel ? heat(r.by[dSel], max[dSel]) : ''}"><b>${statsPicks(r)}</b>${dSel ? winDots(degenWins(r, dSel)) : ''}</td>
       <td class="c num">${statsAvg(r) ?? '–'}</td>
-      ${statsDegenCols().map((d) => `<td class="c num st-heat" style="${heat(r.by[d], max[d])}">${r.by[d] || ''}</td>`).join('')}
+      ${statsDegenCols().map((d) => `<td class="c num st-heat" style="${heat(r.by[d], max[d])}">${r.by[d] || ''}${winDots(degenWins(r, d))}</td>`).join('')}
       ${statsYearCols(st).map((y) => `<td class="c num">${statsYearVal(r, y) || ''}</td>`).join('')}
-      <td class="c num">${statsWins(r) || ''}</td>
-    </tr>`).join('') || `<tr><td colspan="${5 + statsDegenCols().length + statsYearCols(st).length}" class="empty">No golfers match.</td></tr>`;
+    </tr>`).join('') || `<tr><td colspan="${4 + statsDegenCols().length + statsYearCols(st).length}" class="empty">No golfers match.</td></tr>`;
   const more = show.length < rows.length ? `<button class="btn" type="button" id="statsMore">Show all ${rows.length} golfers</button>` : '';
   return { html, more, count: rows.length, tiles: statsTilesHtml(st, rows) };
 }
@@ -1026,7 +1036,7 @@ function renderStats() {
       <tbody id="statsRows">${out.html}</tbody>
     </table></div>
     <div class="st-more" id="statsMoreWrap">${out.more}</div>
-    <div class="note">${firstYear}–2026 counts come from the league's draft spreadsheet; picks made in the app are added automatically, by tournament year. <b>Wins</b> = tournaments a golfer won while drafted (2024–2026 from the season leaderboards, then tracked in the app).</div>
+    <div class="note">${firstYear}–2026 counts come from the league's draft spreadsheet; picks made in the app are added automatically, by tournament year. <span class="st-dot st-dot-key"></span> = a tournament the Degen won with that golfer (2024–2026 from the season leaderboards, then tracked in the app).</div>
   </section>`;
 
   // Degen profiles + top pairs
@@ -1282,6 +1292,7 @@ document.addEventListener('click', async (e) => {
   const toggle = (list, k) => (k === 'all' ? [] : (list || []).includes(k) ? list.filter((x) => x !== k) : [...(list || []), k]);
   const keepSort = () => {
     // Don't keep sorting by a column that's now hidden.
+    if (S.statsSort === 'wins') { S.statsSort = 'total'; S.statsFlip = false; }
     const s0 = S.statsSort || 'total', st = draftStats();
     if ((s0.startsWith('d') && !statsDegenCols().includes(s0.slice(1))) || (s0.startsWith('y') && !statsYearCols(st).map(String).includes(s0.slice(1)))) { S.statsSort = 'total'; S.statsFlip = false; }
   };
