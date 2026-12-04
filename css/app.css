@@ -625,3 +625,17 @@ tr.cut-line span { font-size: 11px; font-weight: 800; letter-spacing: .4px; text
 /* Hole-in-one badge on the scorecard */
 .hio-badge { display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 4px; background: #111827; color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .4px; vertical-align: 2px; }
 @media (max-width: 420px) { .money th { padding-left: 2px; padding-right: 2px; font-size: 11.5px; letter-spacing: -.1px; } }
+
+/* Past Winners: four columns on one phone screen, long names wrap */
+.pw-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.pw-table th, .pw-table td { padding: 8px 6px; font-size: 13.5px; text-align: left; vertical-align: middle; overflow-wrap: anywhere; }
+.pw-table td { border-top: 1px solid var(--line); line-height: 1.25; white-space: normal; word-break: normal; }
+.pw-table td:first-child, .pw-table td:last-child { white-space: nowrap; }
+.pw-table th:last-child { padding-right: 2px; }
+.pw-table th { background: var(--blue, #0B4F9C); color: #fff; font-size: 12.5px; font-weight: 700; white-space: nowrap; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.pw-table th.on { background: var(--navy); }
+.pw-table .st-arrow { font-size: 8px; margin-left: 2px; vertical-align: 1px; }
+.pw-table tr.me td { background: #F3F7FD; }
+.pw-table .pw-g { font-weight: 600; }
+.pw-table td.empty { text-align: center; padding: 18px; }
+@media (max-width: 380px) { .pw-table th, .pw-table td { padding-left: 4px; padding-right: 4px; font-size: 12.5px; } }

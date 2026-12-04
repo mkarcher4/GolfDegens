@@ -943,6 +943,44 @@ function winnersByYear(st) {
 }
 const STATS_PAGE = 40;
 
+// ── Past Winners: every tournament's winning golfer and Degen, filterable and sortable ──
+function pastWinnerRows(st) {
+  const rows = [];
+  HISTORY_WINS.forEach((w, i) => rows.push({ year: Number(w.season), order: i, tournament: w.tournament, degen: w.degen, golfer: w.golfers.join(' / ') || null, note: w.note || (w.golfers.length ? null : 'Team event') }));
+  (st.season.winningAll || []).forEach((w, i) => rows.push({ year: Number(w.year), order: 10000 + (w.week || i), tournament: w.tournament, degen: w.degen, golfer: w.golfer, note: null }));
+  return rows;
+}
+function pastWinnersBody(st) {
+  const ds = S.pwDegens || [], ys = (S.pwYears || []).map(Number), q = (S.pwQuery || '').trim().toLowerCase();
+  const rows = pastWinnerRows(st).filter((r) => (!ds.length || ds.includes(r.degen)) && (!ys.length || ys.includes(r.year))
+    && (!q || (r.golfer || r.note || '').toLowerCase().includes(q)));
+  const k = S.pwSort || 'year', f = S.pwFlip ? -1 : 1;
+  const recent = (a, b) => b.year - a.year || b.order - a.order;
+  // Golfers sort by last name, the way golf lists them.
+  const last = (n) => { const w = n.split(' / ')[0].split(' '); return `${w.slice(1).join(' ')} ${w[0]}`; };
+  const txt = (r) => (k === 'golfer' ? (r.golfer ? last(r.golfer) : `zzz${r.note || ''}`) : r[k]) || '';
+  rows.sort((a, b) => (k === 'year' ? f * recent(a, b) : f * String(txt(a)).localeCompare(String(txt(b))) || recent(a, b)));
+  const html = rows.length ? rows.map((r) => `<tr class="${r.degen === S.me ? 'me' : ''}"><td class="num">${r.year}</td><td class="pw-t">${esc(r.tournament)}</td><td class="pw-g">${r.golfer ? esc(r.golfer) : `<span class="faint">${esc(r.note)}</span>`}</td><td>${degenTag(r.degen)}</td></tr>`).join('')
+    : `<tr><td colspan="4" class="empty">No winners match.</td></tr>`;
+  return { html, n: rows.length };
+}
+function pastWinnersHead() {
+  const k = S.pwSort || 'year';
+  const th = (key, label) => {
+    const on = k === key;
+    // Year sorts newest first; text columns A→Z first.
+    const arrow = on ? `<span class="st-arrow">${(key === 'year') === !!S.pwFlip ? '▲' : '▼'}</span>` : '';
+    return `<th class="st-sort ${on ? 'on' : ''}" data-pwsort="${key}">${label}${arrow}</th>`;
+  };
+  return `<tr>${th('year', 'Year')}${th('tournament', 'Tournament')}${th('golfer', 'Golfer')}${th('degen', 'Degen')}</tr>`;
+}
+function redrawPastWinners() {
+  const st = draftStats(), out = pastWinnersBody(st);
+  const tb = $('#pwRows'); if (tb) tb.innerHTML = out.html;
+  const hd = $('#pwHead'); if (hd) hd.innerHTML = pastWinnersHead();
+  const n = $('#pwCount'); if (n) n.textContent = `${out.n} wins`;
+}
+
 // Filters are multi-select: empty list = all. With Degens picked, counts, wins and Avg Rd cover only
 // those Degens' picks; with years picked, only those years. Totals across all Degens show only under "All".
 function statsSel() {
@@ -1164,6 +1202,17 @@ function renderStats() {
     ${season.winning.length ? `<div class="card-b"><div class="tv-apps-h" style="margin-top:0">Winning picks</div>${season.winning.map((w) => `<div class="win-row"><span class="win-t">${esc(w.tournament)}</span><span>${esc(w.golfer)}</span>${degenTag(w.degen)}<span class="faint num">Rd ${w.round} · pick ${w.pick}</span></div>`).join('')}</div>` : ''}`
     : `<div class="empty">Fills in automatically as the ${season.year} season is drafted and played.</div>`}
   </section>`;
+
+  // Past winners
+  const pw = pastWinnersBody(st);
+  const pwYears = [...new Set(pastWinnerRows(st).map((r) => r.year))].sort((a, b) => a - b);
+  html += `<section class="card" id="pwCard"><div class="card-h"><h2>Past Winners</h2><span class="right faint" style="font-size:12px" id="pwCount">${pw.n} wins</span></div>
+    <div class="filters">${[['all', 'All'], ...degens.map((d) => [d, d])].map(([k, l]) => `<button type="button" data-pwdeg="${k}" aria-pressed="${k === 'all' ? !(S.pwDegens || []).length : (S.pwDegens || []).includes(k)}">${esc(l)}</button>`).join('')}</div>
+    <div class="filters st-years">${[['all', 'All years'], ...pwYears.map((y) => [String(y), String(y)])].map(([k, l]) => `<button type="button" data-pwyear="${k}" aria-pressed="${k === 'all' ? !(S.pwYears || []).length : (S.pwYears || []).includes(k)}">${l}</button>`).join('')}</div>
+    <div class="search st-controls"><span class="search-box"><input id="pwSearch" type="search" placeholder="Search golfers" value="${esc(S.pwQuery || '')}" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Search winning golfers"><button type="button" class="search-x" data-clear="pwSearch" aria-label="Clear search">×</button></span></div>
+    <table class="pw-table"><colgroup><col style="width:15%"><col style="width:37%"><col style="width:31%"><col style="width:17%"></colgroup>
+      <thead id="pwHead">${pastWinnersHead()}</thead><tbody id="pwRows">${pw.html}</tbody></table>
+  </section>`;
   return html;
 }
 
@@ -1338,7 +1387,7 @@ function renderPickEditor(ds) {
 // Remembered on this phone.
 const COLLAPSIBLE = {
   'Tournament Scoring': 'scoring', 'MMGW Index': 'mmgw', 'First Round Leader': 'frl', 'Degen Leaderboard': 'lb',
-  'Golfer Draft History': 'st-history', 'Degen Profiles': 'st-profiles', 'Most Loyal Pairings': 'st-pairs', 'Season Records': 'st-records', 'Hole In Ones': 'st-hio',
+  'Golfer Draft History': 'st-history', 'Degen Profiles': 'st-profiles', 'Most Loyal Pairings': 'st-pairs', 'Season Records': 'st-records', 'Past Winners': 'st-winners', 'Hole In Ones': 'st-hio',
 };
 // Titles that change with the season ("2027 Season Draft Tracker").
 const collapseKeyFor = (title) => COLLAPSIBLE[title] || (/Season Draft Tracker$/.test(title) ? 'st-tracker' : null);
@@ -1382,7 +1431,7 @@ function render() {
   renderTabs();
   const view = $('#view');
   const focusId = document.activeElement && document.activeElement.id;
-  const caret = ['draftSearch', 'lbSearch', 'statsSearch'].includes(focusId) ? document.activeElement.selectionStart : null;
+  const caret = ['draftSearch', 'lbSearch', 'statsSearch', 'pwSearch'].includes(focusId) ? document.activeElement.selectionStart : null;
   const scrollPlayers = $('.players') ? $('.players').scrollTop : 0;
   const pageY = window.scrollY;
   S._season = null;
@@ -1396,7 +1445,7 @@ function render() {
   if (S.route.tab === 'week' || S.route.tab === 'stats') decorateCollapsibles(view);
   for (const [id, v] of dirty) {
     const el = document.getElementById(id);
-    if (!el || ['draftSearch', 'lbSearch', 'statsSearch'].includes(id)) continue;
+    if (!el || ['draftSearch', 'lbSearch', 'statsSearch', 'pwSearch'].includes(id)) continue;
     if (el.type === 'checkbox') el.checked = v; else el.value = v;
   }
   // Never re-focus a dropdown: on iOS that pops its picker back open.
@@ -1416,7 +1465,7 @@ document.addEventListener('click', async (e) => {
   if (e.target.closest('[data-close-watch]')) { S.watch = false; return render(); }
   const rt = e.target.closest('[data-card-round]');
   if (rt) { if (S.card) { S.card.round = Number(rt.dataset.cardRound); render(); } return; }
-  const el = e.target.closest('button, tr[data-week], .si[data-week], th[data-ssort], th[data-msort]');
+  const el = e.target.closest('button, tr[data-week], .si[data-week], th[data-ssort], th[data-msort], th[data-pwsort]');
   // Tapping a collapsible table's title row (not one of its buttons) folds it too.
   const ch = !el && e.target.closest('.card-h.collapsible');
   if (ch) { const k = ch.closest('section.card').dataset.collapse; if (k) toggleCollapse(k); return; }
@@ -1434,6 +1483,9 @@ document.addEventListener('click', async (e) => {
   };
   if (el.dataset.sdeg) { S.statsDegens = toggle(S.statsDegens, el.dataset.sdeg); S.statsAll = false; keepSort(); return render(); }
   if (el.dataset.syear) { S.statsYears = toggle(S.statsYears, el.dataset.syear); S.statsAll = false; keepSort(); return render(); }
+  if (el.dataset.pwdeg) { S.pwDegens = toggle(S.pwDegens, el.dataset.pwdeg); return render(); }
+  if (el.dataset.pwyear) { S.pwYears = toggle(S.pwYears, el.dataset.pwyear); return render(); }
+  if (el.dataset.pwsort) { const k = el.dataset.pwsort; S.pwFlip = (S.pwSort || 'year') === k ? !S.pwFlip : false; S.pwSort = k; return redrawPastWinners(); }
   if (el.dataset.scountry) { S.statsCountries = toggle(S.statsCountries, el.dataset.scountry); S.statsAll = false; return render(); }
   if (el.dataset.ssort) {
     const k = el.dataset.ssort;
@@ -1580,6 +1632,14 @@ document.addEventListener('input', (e) => {
     S.msDraft[S.adminWeek] = [...document.querySelectorAll('[data-ms]')].map((i) => i.value);
   }
   if (e.target.id === 'draftSearch') { S.draftSearch = e.target.value; render(); }
+  if (e.target.id === 'pwSearch') {
+    // Hold the card's height while typing so the page doesn't jump.
+    S.pwQuery = e.target.value;
+    const card = $('#pwCard');
+    if (card) card.style.minHeight = e.target.value ? `${Math.max(card.offsetHeight, parseInt(card.style.minHeight) || 0)}px` : '';
+    redrawPastWinners();
+    return;
+  }
   if (e.target.id === 'statsSearch') {
     // Redraw only the table rows so the page doesn't jump while typing.
     S.statsQuery = e.target.value;
