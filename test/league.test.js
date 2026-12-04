@@ -431,3 +431,18 @@ test('multi-year rows and multi-Degen average round', async () => {
   assert.equal(L.degenAvgRound(cy, ['CC', 'MK'], ['2024', '2025']), Math.round(((26 + 67 + 3 + 10) / 29) * 10) / 10);
   assert.equal(L.draftRowForYears(cy, []), cy);
 });
+
+test('tee times from the leaderboard feed reach the Today column', () => {
+  const lb = [{ id: '1', athlete: { id: '9', displayName: 'Ludvig Åberg' }, status: { teeTime: '2026-12-04T17:40:00Z', thru: 0 } },
+    { athlete: { displayName: 'Scottie Scheffler' }, status: {}, linescores: [{ period: 2, teeTime: '2026-12-04T18:00:00Z' }] }];
+  const times = L.teeTimesFromLeaderboard(lb);
+  const sb = [{ athlete: { id: '9', displayName: 'Ludvig Aberg' }, linescores: [{ period: 1, value: 68, displayValue: '-4', linescores: [] }], score: '-4' },
+    { athlete: { id: '5', displayName: 'Scottie Scheffler' }, linescores: [{ period: 1, value: 70, displayValue: '-2', linescores: [] }], score: '-2' }];
+  L.applyTeeTimes(sb, times);
+  assert.equal(sb[0].status.teeTime, '2026-12-04T17:40:00Z');
+  assert.equal(sb[1].status.teeTime, '2026-12-04T18:00:00Z');
+  const ev = { competitions: [{ status: { period: 2, type: { state: 'in', name: 'STATUS_IN_PROGRESS' } }, competitors: sb }] };
+  const n = L.normalizeEspnEvent(ev);
+  const ab = n.players.find((p) => p.name === 'Ludvig Aberg');
+  assert.equal(ab.teeTimeStr, '12:40PM');
+});

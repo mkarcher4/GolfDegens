@@ -36,13 +36,31 @@ export async function fetchEspnEvent(t, rec) {
     try {
       const ev = pickFrom(await getJSON(u));
       if (!ev) continue;
-      if (wantId || nameMatches(ev.name, t.name)) return ev;
+      if (wantId || nameMatches(ev.name, t.name)) return withTeeTimes(ev);
       fallback = fallback || ev;
     } catch (e) {
       console.warn('ESPN fetch failed', u, e.message);
     }
   }
-  return fallback && nameMatches(fallback.name, t.name) ? fallback : null;
+  return fallback && nameMatches(fallback.name, t.name) ? withTeeTimes(fallback) : null;
+}
+
+// The scoreboard feed doesn't carry tee times. ESPN's leaderboard feed does (competitor.status.teeTime),
+// so while a tournament hasn't finished, copy each golfer's tee time onto the scoreboard event.
+const LB = 'https://site.web.api.espn.com/apis/site/v2/sports/golf/leaderboard';
+async function withTeeTimes(ev) {
+  try {
+    const comp = (ev.competitions || [])[0];
+    const state = ((comp && comp.status) || ev.status || {}).type?.state;
+    if (!comp || !ev.id || state === 'post' && /final/i.test(JSON.stringify((comp.status || {}).type || {}))) return ev;
+    const data = await getJSON(`${LB}?event=${encodeURIComponent(ev.id)}`);
+    const lbComp = ((((data && data.events) || [])[0] || {}).competitions || [])[0] || {};
+    const times = L.teeTimesFromLeaderboard(lbComp.competitors || []);
+    if (times.size) L.applyTeeTimes(comp.competitors || [], times);
+  } catch (e) {
+    console.warn('ESPN tee times failed', e.message);
+  }
+  return ev;
 }
 
 function nameMatches(espnName, ourName) {

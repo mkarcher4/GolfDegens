@@ -365,6 +365,8 @@ export function normalizeEspnEvent(ev) {
 }
 
 function fmtTeeTime(t) {
+  const m = /^\s*(\d{1,2}:\d{2})\s*([AP]M)\b/i.exec(String(t));   // already a clock time, e.g. "1:40 PM"
+  if (m) return `${m[1]}${m[2].toUpperCase()}`;
   const d = new Date(t);
   if (Number.isNaN(d.getTime())) return '–';
   return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' }).replace(' ', '');
@@ -882,4 +884,31 @@ export function draftRowForYears(r, years) {
     if (b) { for (const d of Object.keys(by)) by[d] += b.by[d] || 0; rs += b.roundSum || 0; rn += b.roundN || 0; }
   }
   return { ...r, total, by, avgRound: rn ? Math.round((rs / rn) * 10) / 10 : null, wins };
+}
+
+// Tee times from ESPN's leaderboard feed: Map of athlete id / name key → ISO time.
+// The feed puts it on competitor.status.teeTime (sometimes only status.displayValue like "1:40 PM").
+export function teeTimesFromLeaderboard(competitors) {
+  const out = new Map();
+  for (const c of competitors || []) {
+    const st = c.status || {};
+    const clock = /^\s*\d{1,2}:\d{2}\s*[AP]M\b/i.test(String(st.displayValue || '')) ? st.displayValue : null;
+    const t = st.teeTime || (c.linescores || []).map((l) => l && l.teeTime).filter(Boolean).pop() || clock || null;
+    if (!t) continue;
+    const a = c.athlete || {};
+    const name = a.displayName || a.fullName || '';
+    if (a.id || c.id) out.set(`id:${a.id || c.id}`, t);
+    if (name) out.set(`nm:${nameKey(name)}`, t);
+  }
+  return out;
+}
+// Copy those tee times onto scoreboard competitors (as status.teeTime), without overwriting one ESPN already sent.
+export function applyTeeTimes(competitors, times) {
+  for (const c of competitors || []) {
+    const a = c.athlete || {};
+    const name = a.displayName || a.fullName || '';
+    const t = times.get(`id:${a.id || c.id}`) || (name && times.get(`nm:${nameKey(name)}`));
+    if (t && !(c.status && c.status.teeTime)) c.status = { ...(c.status || {}), teeTime: t };
+  }
+  return competitors;
 }
