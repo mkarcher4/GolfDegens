@@ -598,3 +598,25 @@ tr.cut-line td { padding: 0 !important; height: 26px; border-top: 2px dashed #D9
 tr.cut-line span { font-size: 11px; font-weight: 800; letter-spacing: .4px; text-transform: uppercase; color: #B42318; }
 /* MMGW winner badge */
 .mmgw-badge { display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 4px; background: #fff; color: #0B6E3A; font-size: 10px; font-weight: 800; letter-spacing: .3px; vertical-align: 1px; }
+/* Season Money Leaderboard: every column on one phone screen */
+.money th, .money td { white-space: nowrap; }
+@media (max-width: 600px) {
+  .money { table-layout: fixed; width: 100%; }
+  .money th, .money td { padding-left: 4px; padding-right: 4px; }
+  .money td { font-size: 14px; }
+  .money th { font-size: 12px; }
+  .money th.m-degen { width: 60px; }
+  .money th.m-n { width: 42px; }
+  .money .lbl-full { display: none; }
+  .money .lbl-short { display: inline; }
+  .money td.sticky-col { position: static; }
+}
+@media (max-width: 380px) {
+  .money th.m-degen { width: 52px; }
+  .money th.m-n { width: 36px; }
+  .money td { font-size: 13px; }
+}
+/* "Most wins" sort toggle beside the golfer search */
+.wins-sort { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 13px; font-weight: 700; color: var(--ink-2); white-space: nowrap; cursor: pointer; }
+.wins-sort[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: #fff; }
+.wins-sort .st-dot { box-shadow: none; }

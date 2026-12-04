@@ -840,10 +840,10 @@ function renderMoney() {
   <section class="card">
     <div class="card-h"><h2>Season Money Leaderboard</h2></div>
     <div class="scroll"><table class="money">
-      <thead><tr><th class="sticky-col">Degen</th><th class="c">Wins</th><th class="c">FRLs</th><th class="c" title="MMGW wins">MMGW</th>${anyDfl ? '<th class="c">DFL</th>' : ''}<th class="r">Winnings</th><th class="r">Net</th></tr></thead>
+      <thead><tr><th class="sticky-col m-degen">Degen</th><th class="c m-n">Wins</th><th class="c m-n">FRLs</th><th class="c m-n" title="MMGW wins"><span class="lbl-full">MMGW</span><span class="lbl-short">MM</span></th>${anyDfl ? '<th class="c m-n">DFL</th>' : ''}<th class="r m-amt"><span class="lbl-full">Winnings</span><span class="lbl-short">Won</span></th><th class="r m-amt">Net</th></tr></thead>
       <tbody>${rows}</tbody>
     </table></div>
-    <div class="note"><b>Winnings</b> = money collected from the other Degens. <b>Net</b> = winnings minus stakes paid out on pots you didn't win (all six nets add up to $0).</div>
+    <div class="note"><b>Winnings</b> (Won) = money collected from the other Degens. <b>Net</b> = winnings minus stakes paid out on pots you didn't win (all six nets add up to $0).</div>
   </section>`;
 }
 
@@ -1063,6 +1063,7 @@ function statsFiltersHtml(st, searchId) {
     ${statsCountryChips(st)}
     <div class="search st-controls">
       <span class="search-box"><input id="${searchId}" type="search" placeholder="Search golfers" value="${esc(S.statsQuery || '')}" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Search golfers"><button type="button" class="search-x" data-clear="${searchId}" aria-label="Clear search">×</button></span>
+      <button type="button" class="wins-sort" id="statsSortWins" aria-pressed="${S.statsSort === 'wins'}" title="Sort by tournament wins"><span class="st-dot"></span> Most wins</button>
     </div>`;
 }
 
@@ -1392,7 +1393,6 @@ document.addEventListener('click', async (e) => {
   const toggle = (list, k) => (k === 'all' ? [] : (list || []).includes(k) ? list.filter((x) => x !== k) : [...(list || []), k]);
   const keepSort = () => {
     // Don't keep sorting by a column that's now hidden.
-    if (S.statsSort === 'wins') { S.statsSort = 'total'; S.statsFlip = false; }
     const s0 = S.statsSort || 'total', st = draftStats();
     if ((s0.startsWith('d') && !statsDegenCols().includes(s0.slice(1))) || (s0.startsWith('y') && !statsYearCols(st).map(String).includes(s0.slice(1)))) { S.statsSort = 'total'; S.statsFlip = false; }
   };
@@ -1407,6 +1407,13 @@ document.addEventListener('click', async (e) => {
   }
   if (el.id === 'statsMore') { S.statsAll = true; const tb = $('#statsRows'); if (tb) { const st = draftStats(); tb.innerHTML = statsRowsHtml(st).html; el.remove(); } return; }
   if (el.dataset.collapseKey) { toggleCollapse(el.dataset.collapseKey); return; }
+  if (el.id === 'statsSortWins') {
+    // Toggle: sort by wins (for the Degens/years picked), or back to most drafted.
+    S.statsSort = S.statsSort === 'wins' ? 'total' : 'wins';
+    S.statsFlip = false;
+    el.setAttribute('aria-pressed', String(S.statsSort === 'wins'));
+    return redrawStatsRows();
+  }
   if (el.id === 'pushOn') return pushTurnOn();
   if (el.id === 'pushOff') return pushTurnOff();
   if (el.id === 'pushTest') { api('/api/push', { action: 'test', degen: S.me, pin: S.pin }).then((r) => toast(r.sent ? 'Test alert sent' : 'No phones signed up for alerts', !r.sent)).catch((e) => toast(e.message, true)); return; }
