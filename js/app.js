@@ -1147,6 +1147,7 @@ function degenCareer(st, rec, d) {
     wins: rr.wins, frls: rr.frls, winnings: rr.winnings, seasons: seasons.length,
     golferWins: wins,
     best: best && best[1].wins ? { year: best[0], wins: best[1].wins } : null,
+    mmgws: ((season().standings.find((x) => x.degen === d) || {}).mmgws) || 0,
     drafts, hitRate: drafts ? rr.wins / drafts : 0, loyal: mine[0] ? { golfer: mine[0].golfer, n: mine[0].by[d], share: drafts ? mine[0].by[d] / drafts : 0 } : null,
     favorites: mine.slice(0, 5).map((r) => ({ golfer: r.golfer, n: r.by[d], won: Object.values(r.winsYD || {}).reduce((a, m) => a + (m[d] || 0), 0) })),
   };
@@ -1160,11 +1161,11 @@ function degenProfilesCard(st) {
     const c = degenCareer(st, rec, d);
     return `<div class="profile ${d === S.me ? 'mine' : ''}">
       <div class="pf-h">${degenTag(d)}<span class="pf-name">${esc(DEGEN_NAMES[d] || d)}</span><span class="pf-n faint">${c.seasons} season${c.seasons === 1 ? '' : 's'}</span></div>
-      <div class="pf-stats">${stat(c.wins, 'Wins')}${stat(c.frls, 'FRLs')}${stat(money(c.winnings), 'Won')}${stat(c.picks, 'Picks')}${stat(c.unique, 'Golfers')}${stat(c.avgRound ?? '–', 'Avg Rd')}</div>
+      <div class="pf-stats">${stat(c.wins, 'Wins')}${stat(c.frls, 'FRLs')}${stat(c.mmgws, 'MMGW')}${stat(money(c.winnings), 'Won')}${stat(c.drafts, 'Drafts')}${stat(c.unique, 'Golfers')}</div>
       <div class="pf-lines">
         ${c.best ? `<div><span class="faint">Best season</span> <b>${c.best.year}</b> · ${c.best.wins} win${c.best.wins === 1 ? '' : 's'}</div>` : ''}
-        <div><span class="faint">Win rate</span> <b>${(c.hitRate * 100).toFixed(1)}%</b> · ${c.wins} win${c.wins === 1 ? '' : 's'} in ${c.drafts} drafts</div>
-        ${c.loyal ? `<div><span class="faint">Most drafted</span> <b>${esc(c.loyal.golfer)}</b> · ×${c.loyal.n} (${Math.round(c.loyal.share * 100)}% of ${c.drafts} drafts)</div>` : ''}
+        <div><span class="faint">Win rate</span> <b>${(c.hitRate * 100).toFixed(1)}%</b></div>
+        ${c.loyal ? `<div><span class="faint">Most drafted</span> <b>${esc(c.loyal.golfer)}</b> · ×${c.loyal.n} (${Math.round(c.loyal.share * 100)}% of drafts)</div>` : ''}
       </div>
       <div class="pf-sub">Favorites</div>
       <ol class="pf-fav">${c.favorites.map((f, i) => `<li><span class="pf-i">${i + 1}.</span><span class="pf-g">${esc(f.golfer)}${f.won ? ` <span class="st-dots">${'<span class="st-dot"></span>'.repeat(Math.min(f.won, 3))}</span>` : ''}</span><b class="num">×${f.n}</b></li>`).join('')}</ol>
@@ -1173,7 +1174,7 @@ function degenProfilesCard(st) {
   return `<section class="card"><div class="card-h"><h2>Degen Profiles</h2><span class="right faint" style="font-size:12px">Career</span></div>
     <div class="filters">${[['all', 'All'], ...degens.map((d) => [d, d])].map(([k, l]) => `<button type="button" data-pfdeg="${k}" aria-pressed="${k === 'all' ? !sel.length : sel.includes(k)}">${esc(l)}</button>`).join('')}</div>
     <div class="profiles">${cards}</div>
-    <div class="note">Career = 2024 on. Wins, FRLs and Won (gross winnings) come from the season leaderboards plus the app; picks, golfers and Avg Rd from the draft history. <span class="st-dot st-dot-key"></span> = a tournament won with that golfer.</div>
+    <div class="note">Career = 2024 on. Wins, FRLs and Won (gross winnings) come from the season leaderboards plus the app; MMGW wins are tracked in the app; drafts and golfers from the draft history. Win rate = wins ÷ drafts. <span class="st-dot st-dot-key"></span> = a tournament won with that golfer.</div>
   </section>`;
 }
 
