@@ -313,6 +313,7 @@ export function normalizeEspnEvent(ev) {
 
   // Today / Thru
   for (const p of players) {
+    p.teeTimeStr = null;
     const r = p.espnPeriod || period || 1;
     const cur = p.rounds[Math.min(Math.max(r, 1), 4) - 1];
     p.currentRound = r;
@@ -329,6 +330,7 @@ export function normalizeEspnEvent(ev) {
       p.todayStr = '–';
       const tt = p.teeTime || (cur && cur.teeTime);
       p.thru = tt ? fmtTeeTime(tt) : (state === 'post' ? 'F' : '–');
+      if (tt && state !== 'post') p.teeTimeStr = fmtTeeTime(tt);   // today's tee time, before they tee off
     }
   }
 

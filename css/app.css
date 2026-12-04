@@ -515,3 +515,5 @@ button.tv-app { border: 0; width: 100%; text-align: left; font: inherit; cursor:
 .st-countries { padding-top: 0; }
 .st-countries button { display: inline-flex; align-items: center; gap: 5px; }
 .stats-table .st-golfer .flag { margin-right: 6px; vertical-align: -1px; }
+/* Tee time shown in the Degen leaderboard's Today column before a golfer tees off */
+.lb-tee { font-size: 12px; color: var(--ink-2); white-space: nowrap; letter-spacing: -0.2px; }

@@ -735,14 +735,17 @@ function lbRowsHtml(ds, lb, own) {
     const d = own.reg.get(p.key);
     const dd = own.dfl.get(p.key);
     const out = p.status !== 'active';
+    // Before a golfer tees off, show the tee time in the Today column (also covers snapshots cached before teeTimeStr existed).
+    const tee = p.teeTimeStr || (/^\d{1,2}:\d{2}(AM|PM)$/.test(p.thru || '') ? p.thru : null);
     const degenCell = d ? degenTag(d) : dd ? `${degenTag(dd)} <span class="faint" style="font-size:11px">DFL</span>` : '<span class="undrafted">Undrafted</span>';
     return `<tr class="tappable ${d || dd ? 'drafted' : ''} ${out ? 'cut-row' : ''} ${(d || dd) === S.me && S.me ? 'me' : ''}" data-card="${esc(p.name)}">
       <td class="pos num sticky-col">${esc(p.pos)}</td>
       <td class="golfer-cell" title="${esc(p.name)}">${pFlag(p)}<span class="nm-full">${esc(p.name)}</span><span class="nm-short">${esc(shortName(p.name))}</span>${moons.has(p.key) ? MOON : ''}${frlKeys.has(p.key) ? FRL_BADGE : ''}</td>
       <td class="c">${out ? `<span class="score num out-score">${p.toPar == null ? p.status.toUpperCase() : L.fmtToPar(p.toPar)}</span>` : scoreCell(p.toPar)}</td>
       <td>${degenCell}</td>
-      <td class="c num">${esc(p.todayStr)}</td>
-      <td class="c num faint">${esc(p.thru)}</td>
+      ${tee && !out
+        ? `<td class="c num lb-tee" title="Tee time (ET)">${esc(tee)}</td><td class="c num faint">–</td>`
+        : `<td class="c num">${esc(p.todayStr)}</td><td class="c num faint">${esc(p.thru)}</td>`}
     </tr>`;
   }).join('');
   return body || `<tr><td colspan="6" class="empty">${q ? `No golfer matches "${esc(S.lbSearch)}".` : 'Nobody here.'}</td></tr>`;
