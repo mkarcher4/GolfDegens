@@ -508,3 +508,6 @@ button.tv-app { border: 0; width: 100%; text-align: left; font: inherit; cursor:
   .season-table.rec-table th:nth-last-child(2), .season-table.rec-table td:nth-last-child(2) { width: 34px; }
   .season-table.rec-table td { font-size: 13px; }
 }
+.stats-table th.st-sort { cursor: pointer; user-select: none; -webkit-user-select: none; white-space: nowrap; }
+.stats-table th.st-sort.on { text-decoration: underline; text-underline-offset: 3px; }
+.st-arrow { font-size: 9px; margin-left: 2px; vertical-align: 1px; }

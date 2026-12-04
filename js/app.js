@@ -869,12 +869,18 @@ function statsRowsFiltered(st) {
   let rows = st.rows.filter((r) => (d === 'all' || r.by[d] > 0) && (!q || r.key.includes(q)));
   const sort = S.statsSort || 'total';
   const byName = (a, b) => a.golfer.localeCompare(b.golfer);
-  if (sort === 'avg') rows.sort((a, b) => (a.avgRound ?? 99) - (b.avgRound ?? 99) || b.total - a.total);
-  else if (sort === 'name') rows.sort(byName);
-  else if (sort === 'wins') rows.sort((a, b) => b.wins - a.wins || b.total - a.total);
-  else if (sort.startsWith('y')) { const y = sort.slice(1); rows.sort((a, b) => (b.years[y] || 0) - (a.years[y] || 0) || b.total - a.total); }
-  else if (d !== 'all') rows.sort((a, b) => b.by[d] - a.by[d] || b.total - a.total || byName(a, b));
-  else rows.sort((a, b) => b.total - a.total || byName(a, b));
+  // Natural direction: most-first for counts, A–Z for names, earliest-first for avg round. Tapping a header again flips it.
+  const flip = S.statsFlip ? -1 : 1;
+  if (sort === 'name') { rows.sort((a, b) => flip * byName(a, b)); return rows; }
+  if (sort === 'avg') {
+    rows.sort((a, b) => (a.avgRound == null) - (b.avgRound == null) || flip * (a.avgRound - b.avgRound) || b.total - a.total);
+    return rows;
+  }
+  const val = sort === 'wins' ? (r) => r.wins
+    : sort.startsWith('y') ? ((y) => (r) => r.years[y] || 0)(sort.slice(1))
+    : sort.startsWith('d') ? ((k) => (r) => r.by[k] || 0)(sort.slice(1))
+    : (r) => r.total;
+  rows.sort((a, b) => flip * (val(b) - val(a)) || b.total - a.total || byName(a, b));
   return rows;
 }
 
@@ -884,6 +890,27 @@ function redrawStatsRows() {
   tb.innerHTML = out.html;
   if (more) more.innerHTML = out.more;
   if (tiles) tiles.innerHTML = out.tiles;
+  const head = $('#statsHead'), sel = $('#statsSort');
+  if (head) head.innerHTML = statsHeadHtml(st);
+  if (sel && document.activeElement !== sel) sel.innerHTML = statsSortOptions(st);
+}
+// Sortable column headers; the active one shows an arrow.
+function statsHeadHtml(st) {
+  const sort = S.statsSort || 'total';
+  const th = (key, label, cls = 'c', title = '') => {
+    const on = sort === key;
+    const arrow = on ? `<span class="st-arrow">${(key === 'name' || key === 'avg') !== !!S.statsFlip ? '▲' : '▼'}</span>` : '';
+    return `<th class="${cls} st-sort ${on ? 'on' : ''}" data-ssort="${key}" ${title ? `title="${title}"` : ''} aria-sort="${on ? 'ascending' : 'none'}">${label}${arrow}</th>`;
+  };
+  return `<tr><th>#</th>${th('name', 'Golfer', 'sticky-col')}${th('total', 'Total')}${th('avg', 'Avg Rd', 'c', 'Average draft round')}
+    ${S.config.degens.map((d) => th(`d${d}`, d, `c ${S.statsDegen === d ? 'hl' : ''}`)).join('')}
+    ${st.years.map((y) => th(`y${y}`, y)).join('')}${th('wins', 'Wins', 'c', 'Tournaments won while drafted')}</tr>`;
+}
+function statsSortOptions(st) {
+  const sort = S.statsSort || 'total';
+  const o = (v, l) => `<option value="${v}" ${sort === v ? 'selected' : ''}>${l}</option>`;
+  return o('total', 'Most drafted') + S.config.degens.map((d) => o(`d${d}`, `Most by ${d}`)).join('') + o('avg', 'Earliest avg round')
+    + st.years.map((y) => o(`y${y}`, `Most in ${y}`)).join('') + o('wins', 'Wins for Degens') + o('name', 'A–Z');
 }
 // Header tiles follow the table's filters: Degen chip, search, and a year picked in the sort menu.
 function statsTilesHtml(st, rows) {
@@ -937,18 +964,10 @@ function renderStats() {
     <div class="filters">${[['all', 'All'], ...degens.map((d) => [d, d])].map(([k, l]) => `<button type="button" data-sdeg="${k}" aria-pressed="${(S.statsDegen || 'all') === k}">${esc(l)}</button>`).join('')}</div>
     <div class="search st-controls">
       <input id="statsSearch" type="search" placeholder="Search golfers" value="${esc(S.statsQuery || '')}" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Search golfers">
-      <select id="statsSort" aria-label="Sort by">
-        <option value="total" ${sort === 'total' ? 'selected' : ''}>${S.statsDegen && S.statsDegen !== 'all' ? `Most by ${esc(S.statsDegen)}` : 'Most drafted'}</option>
-        <option value="avg" ${sort === 'avg' ? 'selected' : ''}>Earliest avg round</option>
-        ${yrs.map((y) => `<option value="y${y}" ${sort === `y${y}` ? 'selected' : ''}>Most in ${y}</option>`).join('')}
-        <option value="wins" ${sort === 'wins' ? 'selected' : ''}>Wins for Degens</option>
-        <option value="name" ${sort === 'name' ? 'selected' : ''}>A–Z</option>
-      </select>
+      <select id="statsSort" aria-label="Sort by">${statsSortOptions(st)}</select>
     </div>
     <div class="scroll"><table class="stats-table">
-      <thead><tr><th>#</th><th class="sticky-col">Golfer</th><th class="c">Total</th><th class="c" title="Average draft round">Avg Rd</th>
-        ${degens.map((d) => `<th class="c ${S.statsDegen === d ? 'hl' : ''}">${d}</th>`).join('')}
-        ${yrs.map((y) => `<th class="c">${y}</th>`).join('')}<th class="c" title="Tournaments won while drafted">Wins</th></tr></thead>
+      <thead id="statsHead">${statsHeadHtml(st)}</thead>
       <tbody id="statsRows">${out.html}</tbody>
     </table></div>
     <div class="st-more" id="statsMoreWrap">${out.more}</div>
@@ -1198,13 +1217,24 @@ document.addEventListener('click', async (e) => {
   if (e.target.closest('[data-close-watch]')) { S.watch = false; return render(); }
   const rt = e.target.closest('[data-card-round]');
   if (rt) { if (S.card) { S.card.round = Number(rt.dataset.cardRound); render(); } return; }
-  const el = e.target.closest('button, tr[data-week]');
+  const el = e.target.closest('button, tr[data-week], th[data-ssort]');
   if (!el) return;
 
   if (el.dataset.week && el.matches('.arrow')) return go(`#/week/${el.dataset.week}`);
   if (el.matches('tr[data-week]')) return go(`#/week/${el.dataset.week}`);
   if (el.dataset.lbf) { S.lbFilter = el.dataset.lbf; return render(); }
-  if (el.dataset.sdeg) { S.statsDegen = el.dataset.sdeg; S.statsAll = false; return render(); }
+  if (el.dataset.sdeg) {
+    S.statsDegen = el.dataset.sdeg; S.statsAll = false;
+    const s0 = S.statsSort || 'total';
+    if (s0 === 'total' || s0.startsWith('d')) { S.statsSort = S.statsDegen === 'all' ? 'total' : `d${S.statsDegen}`; S.statsFlip = false; }
+    return render();
+  }
+  if (el.dataset.ssort) {
+    const k = el.dataset.ssort;
+    S.statsFlip = (S.statsSort || 'total') === k ? !S.statsFlip : false;
+    S.statsSort = k;
+    return redrawStatsRows();
+  }
   if (el.id === 'statsMore') { S.statsAll = true; const tb = $('#statsRows'); if (tb) { const st = draftStats(); tb.innerHTML = statsRowsHtml(st).html; el.remove(); } return; }
   if (el.id === 'teamsExpand') { S.teamsExpanded = true; return render(); }
   if (el.id === 'teamsClose') { S.teamsExpanded = false; return render(); }
@@ -1354,6 +1384,7 @@ document.addEventListener('change', async (e) => {
   if (el.id === 'statsSort') {
     // Redraw just the rows and tiles, and let go of the menu so iOS doesn't pop the picker back open.
     S.statsSort = el.value;
+    S.statsFlip = false;
     el.blur();
     return redrawStatsRows();
   }
