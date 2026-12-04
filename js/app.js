@@ -1125,6 +1125,54 @@ function statsFiltersHtml(st, searchId) {
     </div>`;
 }
 
+// ── Degen Profiles: one career card per Degen (filter with the chips) ──
+const DEGEN_NAMES = { CC: 'Carlton', GW: 'Garrett', JR: 'Joey', JS: 'Justin', MK: 'Matt', MM: 'Mason' };
+function degenCareer(st, rec, d) {
+  const mine = st.rows.filter((r) => r.by[d] > 0).sort((a, b) => b.by[d] - a.by[d] || a.golfer.localeCompare(b.golfer));
+  const picks = mine.reduce((s, r) => s + r.by[d], 0);
+  let rsum = 0, rn = 0, wins = 0;
+  for (const r of st.rows) {
+    for (const b of Object.values(r.yb || {})) { rsum += (b.rs && b.rs[d]) || 0; rn += (b.rn && b.rn[d]) || 0; }
+    wins += (r.winsBy && Object.values(r.winsYD || {}).reduce((a, m) => a + (m[d] || 0), 0)) || 0;
+  }
+  const rr = rec.rows.find((x) => x.degen === d) || { wins: 0, frls: 0, winnings: 0, by: {} };
+  const seasons = Object.entries(rr.by).filter(([, v]) => v);
+  const best = seasons.sort((a, b) => b[1].wins - a[1].wins || b[1].winnings - a[1].winnings)[0];
+  return {
+    degen: d, picks, unique: mine.length, avgRound: rn ? Math.round((rsum / rn) * 10) / 10 : null,
+    wins: rr.wins, frls: rr.frls, winnings: rr.winnings, seasons: seasons.length,
+    golferWins: wins, hitRate: picks ? wins / picks : 0,
+    best: best && best[1].wins ? { year: best[0], wins: best[1].wins } : null,
+    loyal: mine[0] ? { golfer: mine[0].golfer, n: mine[0].by[d], share: mine[0].by[d] / picks } : null,
+    favorites: mine.slice(0, 5).map((r) => ({ golfer: r.golfer, n: r.by[d], won: Object.values(r.winsYD || {}).reduce((a, m) => a + (m[d] || 0), 0) })),
+  };
+}
+function degenProfilesCard(st) {
+  const degens = S.config.degens, sel = (S.pfDegens || []).filter((d) => degens.includes(d));
+  const rec = seasonRecordStats();
+  const show = sel.length ? sel : degens;
+  const stat = (v, l) => `<div class="pf-stat"><b class="num">${v}</b><span>${l}</span></div>`;
+  const cards = show.map((d) => {
+    const c = degenCareer(st, rec, d);
+    return `<div class="profile ${d === S.me ? 'mine' : ''}">
+      <div class="pf-h">${degenTag(d)}<span class="pf-name">${esc(DEGEN_NAMES[d] || d)}</span><span class="pf-n faint">${c.seasons} season${c.seasons === 1 ? '' : 's'}</span></div>
+      <div class="pf-stats">${stat(c.wins, 'Wins')}${stat(c.frls, 'FRLs')}${stat(money(c.winnings), 'Won')}${stat(c.picks, 'Picks')}${stat(c.unique, 'Golfers')}${stat(c.avgRound ?? '–', 'Avg Rd')}</div>
+      <div class="pf-lines">
+        ${c.best ? `<div><span class="faint">Best season</span> <b>${c.best.year}</b> · ${c.best.wins} win${c.best.wins === 1 ? '' : 's'}</div>` : ''}
+        <div><span class="faint">Win rate</span> <b>${(c.hitRate * 100).toFixed(1)}%</b> of picks won</div>
+        ${c.loyal ? `<div><span class="faint">Most loyal</span> <b>${esc(c.loyal.golfer)}</b> · ×${c.loyal.n} (${Math.round(c.loyal.share * 100)}% of picks)</div>` : ''}
+      </div>
+      <div class="pf-sub">Favorites</div>
+      <ol class="pf-fav">${c.favorites.map((f, i) => `<li><span class="pf-i">${i + 1}.</span><span class="pf-g">${esc(f.golfer)}${f.won ? ` <span class="st-dots">${'<span class="st-dot"></span>'.repeat(Math.min(f.won, 3))}</span>` : ''}</span><b class="num">×${f.n}</b></li>`).join('')}</ol>
+    </div>`;
+  }).join('');
+  return `<section class="card"><div class="card-h"><h2>Degen Profiles</h2><span class="right faint" style="font-size:12px">Career</span></div>
+    <div class="filters">${[['all', 'All'], ...degens.map((d) => [d, d])].map(([k, l]) => `<button type="button" data-pfdeg="${k}" aria-pressed="${k === 'all' ? !sel.length : sel.includes(k)}">${esc(l)}</button>`).join('')}</div>
+    <div class="profiles">${cards}</div>
+    <div class="note">Career = 2024 on. Wins, FRLs and Won (gross winnings) come from the season leaderboards plus the app; picks, golfers and Avg Rd from the draft history. <span class="st-dot st-dot-key"></span> = a tournament won with that golfer.</div>
+  </section>`;
+}
+
 function renderStats() {
   const st = draftStats();
   const degens = S.config.degens;
@@ -1148,16 +1196,6 @@ function renderStats() {
     <div class="note">${firstYear}–2026 counts come from the league's draft spreadsheet; picks made in the app are added automatically, by tournament year. <span class="st-dot st-dot-key"></span> = a tournament the Degen won with that golfer (2024–2026 from the season leaderboards, then tracked in the app).</div>
   </section>`;
 
-  // Degen profiles + top pairs
-  html += `<section class="card"><div class="card-h"><h2>Degen Profiles</h2><span class="right faint" style="font-size:12px">All years</span></div>
-    <div class="profiles">${st.profiles.map((p) => `<div class="profile ${p.degen === S.me ? 'mine' : ''}">
-      <div class="pf-h">${degenTag(p.degen)}<span class="pf-n"><b>${p.picks}</b> picks · <b>${p.unique}</b> golfers</span></div>
-      <ol class="pf-fav">${p.favorites.map((f, i) => `<li><span class="pf-i">${i + 1}.</span><span class="pf-g">${esc(f.golfer)}</span><b class="num">×${f.n}</b></li>`).join('')}</ol>
-    </div>`).join('')}</div>
-  </section>
-  <section class="card"><div class="card-h"><h2>Most Loyal Pairings</h2></div>
-    <table class="pairs"><tbody>${st.pairs.map((p, i) => `<tr class="${p.degen === S.me ? 'me' : ''}"><td class="rank num">${i + 1}</td><td>${degenTag(p.degen)}</td><td>${esc(p.golfer)}</td><td class="r num"><b>${p.n}</b> <span class="faint">· ${Math.round(p.share * 100)}% of his picks</span></td></tr>`).join('')}</tbody></table>
-  </section>`;
 
 
   // Hole-in-ones (app-tracked, current season)
@@ -1204,6 +1242,9 @@ function renderStats() {
     <table class="pw-table"><colgroup><col style="width:15%"><col style="width:37%"><col style="width:31%"><col style="width:17%"></colgroup>
       <thead id="pwHead">${pastWinnersHead()}</thead><tbody id="pwRows">${pw.html}</tbody></table>
   </section>`;
+
+  // Degen profiles: career numbers, favorites and most-loyal golfer for each Degen
+  html += degenProfilesCard(st);
   return html;
 }
 
@@ -1378,7 +1419,7 @@ function renderPickEditor(ds) {
 // Remembered on this phone.
 const COLLAPSIBLE = {
   'Tournament Scoring': 'scoring', 'MMGW Index': 'mmgw', 'First Round Leader': 'frl', 'Degen Leaderboard': 'lb',
-  'Golfer Draft History': 'st-history', 'Degen Profiles': 'st-profiles', 'Most Loyal Pairings': 'st-pairs', 'Season Records': 'st-records', 'Past Winners': 'st-winners', 'Hole In Ones': 'st-hio',
+  'Golfer Draft History': 'st-history', 'Degen Profiles': 'st-profiles', 'Season Records': 'st-records', 'Past Winners': 'st-winners', 'Hole In Ones': 'st-hio',
 };
 // Titles that change with the season ("2027 Season Draft Tracker").
 const collapseKeyFor = (title) => COLLAPSIBLE[title] || (/Season Draft Tracker$/.test(title) ? 'st-tracker' : null);
@@ -1460,6 +1501,14 @@ document.addEventListener('click', async (e) => {
   // Tapping a collapsible table's title row (not one of its buttons) folds it too.
   const ch = !el && e.target.closest('.card-h.collapsible');
   if (ch) { const k = ch.closest('section.card').dataset.collapse; if (k) toggleCollapse(k); return; }
+  // Tap a golfer's name in Golfer Draft History: filter the table to that golfer.
+  const gTap = !el && e.target.closest('#statsRows td.st-golfer');
+  if (gTap) {
+    const name = gTap.getAttribute('title');
+    const inp = $('#statsSearch');
+    if (inp && name) { inp.value = name; inp.dispatchEvent(new Event('input', { bubbles: true })); }
+    return;
+  }
   if (!el) return;
 
   if (el.dataset.week && el.matches('.arrow')) return go(`#/week/${el.dataset.week}`);
@@ -1474,6 +1523,7 @@ document.addEventListener('click', async (e) => {
   };
   if (el.dataset.sdeg) { S.statsDegens = toggle(S.statsDegens, el.dataset.sdeg); S.statsAll = false; keepSort(); return render(); }
   if (el.dataset.syear) { S.statsYears = toggle(S.statsYears, el.dataset.syear); S.statsAll = false; keepSort(); return render(); }
+  if (el.dataset.pfdeg) { S.pfDegens = toggle(S.pfDegens, el.dataset.pfdeg); return render(); }
   if (el.dataset.pwdeg) { S.pwDegens = toggle(S.pwDegens, el.dataset.pwdeg); return render(); }
   if (el.dataset.pwyear) { S.pwYears = toggle(S.pwYears, el.dataset.pwyear); return render(); }
   if (el.dataset.pwsort) { const k = el.dataset.pwsort; S.pwFlip = (S.pwSort || 'year') === k ? !S.pwFlip : false; S.pwSort = k; return redrawPastWinners(); }

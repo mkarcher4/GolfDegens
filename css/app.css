@@ -642,3 +642,16 @@ tr.cut-line span { font-size: 11px; font-weight: 800; letter-spacing: .4px; text
 /* Stats: a folded card shows only its title and chevron (no side notes) */
 .card.collapsed[data-collapse^="st-"] > .card-h > :not(h2):not(.collapse-btn) { display: none; }
 .card.collapsed[data-collapse^="st-"] > .card-h > .collapse-btn { margin-left: auto; }
+
+/* Degen Profiles: career card */
+.pf-name { font-weight: 800; font-size: 15px; }
+.pf-h .pf-n { margin-left: auto; }
+.pf-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 6px 0 8px; }
+.pf-stat { background: var(--bg); border-radius: 8px; padding: 6px 4px; text-align: center; }
+.pf-stat b { display: block; font-size: 16px; color: var(--navy); line-height: 1.15; }
+.pf-stat span { font-size: 11px; color: var(--ink-2); font-weight: 600; text-transform: uppercase; letter-spacing: .3px; }
+.pf-lines { font-size: 13px; line-height: 1.5; margin-bottom: 6px; }
+.pf-sub { font-size: 11px; font-weight: 800; color: var(--ink-3); text-transform: uppercase; letter-spacing: .4px; margin: 4px 0 2px; }
+.profiles { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.pf-fav .st-dots { position: static; display: inline-flex; gap: 2px; vertical-align: 1px; margin-left: 3px; }
+#statsRows td.st-golfer { cursor: pointer; }
