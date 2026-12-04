@@ -357,14 +357,14 @@ test('draft stats: history totals kept, app picks added by tournament year', asy
 
 test('history wins credited to golfers; season records merge history + live', async () => {
   const H = await import('../js/draft-history.js');
-  const s = L.buildDraftStats(H.default, schedule, {}, cfg.degens, 2027, H.HISTORY_WINS);
+  const s = L.buildDraftStats(H.default, schedule, {}, cfg.degens, 2027, H.HISTORY_WINS, H.HISTORY_EXTRA_PICKS);
   const by = (n) => s.rows.find((r) => r.golfer === n);
   assert.equal(by('Scottie Scheffler').wins, 14);   // 8 in 2024, 5 in 2025, 1 in 2026
   assert.equal(by('Rory McIlroy').wins, 6);      // incl. 2024 Zurich team win with Lowry
   assert.equal(by('Shane Lowry').wins, 1);
   assert.equal(by('Matt Fitzpatrick').wins, 2);
   assert.equal(by('Alex Fitzpatrick').wins, 0);
-  assert.equal(s.rows.reduce((a, r) => a + r.wins, 0), 71);   // incl. Koivun, 3M 2026 (JR)
+  assert.equal(s.rows.reduce((a, r) => a + r.wins, 0), 72);   // incl. manual credits: Campbell, Mexico 2025 and Koivun, 3M 2026 (both JR)
   const rec = L.seasonRecords(H.SEASON_RECORDS, { 2027: { MK: { wins: 1, frls: 0, winnings: 75 } } }, cfg.degens);
   assert.deepEqual(rec.years, [2024, 2025, 2026, 2027]);
   const mk = rec.rows.find((r) => r.degen === 'MK');
@@ -534,4 +534,12 @@ test('extra picks the sheet missed: Koivun 3M 2026 counts for JR without changin
   assert.deepEqual(r.winsYD['2026'], { JR: 1 });
   assert.equal(L.degenAvgRound(r, ['JR']), null);
   assert.equal(L.degenAvgRound(r, ['CC']), 4.8);
+});
+
+test('manual correction: Brian Campbell, 2025 Mexico Open, credited to JR', async () => {
+  const H = await import('../js/draft-history.js');
+  const s = L.buildDraftStats(H.default, schedule, {}, cfg.degens, 2027, H.HISTORY_WINS, H.HISTORY_EXTRA_PICKS);
+  const r = s.rows.find((x) => x.golfer === 'Brian Campbell');
+  assert.deepEqual([r.total, r.by.JR, r.years['2025'], r.wins], [1, 1, 1, 1]);
+  assert.deepEqual(r.winsYD['2025'], { JR: 1 });
 });

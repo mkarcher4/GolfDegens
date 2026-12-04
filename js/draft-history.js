@@ -263,7 +263,7 @@ export const HISTORY_WINS = [
   {"season": 2025, "tournament": "Farmers Insurance Open", "degen": "MM", "golfers": ["Harris English"]},
   {"season": 2025, "tournament": "AT&T Pebble Beach Pro-Am", "degen": "CC", "golfers": ["Rory McIlroy"]},
   {"season": 2025, "tournament": "The Genesis Invitational", "degen": "MM", "golfers": ["Ludvig Åberg"]},
-  {"season": 2025, "tournament": "Mexico Open", "degen": "JR", "golfers": [], "note": "Brian Campbell"},
+  {"season": 2025, "tournament": "Mexico Open", "degen": "JR", "golfers": ["Brian Campbell"]},
   {"season": 2025, "tournament": "Arnold Palmer Invitational", "degen": "MK", "golfers": ["Russell Henley"]},
   {"season": 2025, "tournament": "THE PLAYERS Championship", "degen": "JS", "golfers": ["Rory McIlroy"]},
   {"season": 2025, "tournament": "Texas Children's Houston Open", "degen": "CC", "golfers": ["Min Woo Lee"]},
@@ -308,6 +308,7 @@ export const HISTORY_WINS = [
 // Picks the draft spreadsheet missed (no draft tab for that week). The round isn't known,
 // so they count toward picks and wins but not toward anyone's average round.
 export const HISTORY_EXTRA_PICKS = [
+  { season: 2025, tournament: 'Mexico Open', degen: 'JR', golfer: 'Brian Campbell' },   // manual correction
   { season: 2026, tournament: '3M Open', degen: 'JR', golfer: 'Jackson Koivun' },
 ];
 
