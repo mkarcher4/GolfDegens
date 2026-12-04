@@ -33,5 +33,13 @@ export default [
   { "date": "Aug. 9-15", "tournament": "FedEx St. Jude Championship", "course": "TPC Southwind", "location": "Memphis, Tennessee", "tiers": 2 },
   { "date": "Aug. 16-22", "tournament": "BMW Championship", "course": "Liberty National Golf Club", "location": "Jersey City, New Jersey", "tiers": 2 },
   { "date": "Aug. 23-29", "tournament": "TOUR Championship", "course": "East Lake Golf Club", "location": "Atlanta, Georgia", "tiers": 1 },
-  { "date": "Nov. 30-Dec. 6", "tournament": "Hero World Challenge", "course": "Albany Golf Club", "location": "New Providence, Bahamas", "tiers": 3, "year": 2026, "week": 33, "rounds": 2, "label": "2026 Bonus" }
+  { "date": "Nov. 30-Dec. 6", "tournament": "Hero World Challenge", "course": "Albany Golf Club", "location": "New Providence, Bahamas", "tiers": 3, "year": 2026, "week": 33, "rounds": 2, "label": "2026 Bonus",
+    "tv": [
+      { "date": "2026-12-03", "start": "12:30 PM", "end": "4:30 PM", "networks": ["Golf Channel"] },
+      { "date": "2026-12-04", "start": "12:30 PM", "end": "4:30 PM", "networks": ["Golf Channel"] },
+      { "date": "2026-12-05", "start": "12:00 PM", "end": "2:30 PM", "networks": ["Golf Channel"] },
+      { "date": "2026-12-05", "start": "2:30 PM", "end": "5:00 PM", "networks": ["NBC", "Peacock"] },
+      { "date": "2026-12-06", "start": "11:30 AM", "end": "1:30 PM", "networks": ["Golf Channel"] },
+      { "date": "2026-12-06", "start": "1:30 PM", "end": "4:30 PM", "networks": ["NBC", "Peacock"] }
+    ] }
 ];

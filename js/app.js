@@ -140,7 +140,7 @@ function parseRoute() {
   S.route = { tab, week };
 }
 const go = (hash) => { if (location.hash === hash) render(); else location.hash = hash; };
-window.addEventListener('hashchange', () => { parseRoute(); S.armed = null; S.lbHoldH = 0; S.teamsExpanded = false; S.card = null; S.skipDirty = true; render(); window.scrollTo(0, 0); });
+window.addEventListener('hashchange', () => { parseRoute(); S.armed = null; S.lbHoldH = 0; S.teamsExpanded = false; S.card = null; S.watch = false; S.skipDirty = true; render(); window.scrollTo(0, 0); });
 
 function renderTabs() {
   // Commish isn't a tab any more — it's the gear button next to your initials.
@@ -222,6 +222,7 @@ function renderWeek() {
       <span class="chip">${esc(t.location)}</span>
       ${ev ? `<span class="chip ${live ? 'live' : ''}">${esc(ev.state === 'post' ? 'Final' : ev.detail || (ev.state === 'pre' ? 'Upcoming' : 'Live'))}</span>` : ''}
     </div>
+    <div class="watch-row"><button type="button" class="watch-btn" id="howToWatch">${TV_ICON}<span>How to Watch</span>${watchLiveNow(t, r) ? '<span class="watch-live">LIVE</span>' : ''}</button></div>
   </section>`;
 
   html += renderPots(ds, sw, res, players, own, ev);
@@ -236,6 +237,7 @@ function renderWeek() {
 
   html += renderTeamsFull(ds, players);
   html += renderScorecard(ds, own);
+  html += renderWatch(ds);
   return html;
 }
 
@@ -536,6 +538,99 @@ function renderScorecard(ds, own) {
   </div>`;
 }
 
+// ── How to Watch ──
+const TV_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 21h6M8 3l4 3 4-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+// Where each network/stream opens (its app on iPhone if installed, else the website).
+const NETWORKS = [
+  [/golf\s*(channel|chnl)|^gc\b|^golf$/i, 'Golf Channel', 'https://www.golfchannel.com'],
+  [/peacock/i, 'Peacock', 'https://www.peacocktv.com'],
+  [/^nbc/i, 'NBC', 'https://www.nbc.com/live'],
+  [/espn\s*\+|espn plus|pga tour live/i, 'ESPN+', 'https://plus.espn.com'],
+  [/^espn/i, 'ESPN', 'https://www.espn.com/watch'],
+  [/paramount/i, 'Paramount+', 'https://www.paramountplus.com'],
+  [/^cbs/i, 'CBS', 'https://www.cbs.com/live-tv/stream'],
+];
+const networkInfo = (n) => { const hit = NETWORKS.find(([re]) => re.test(String(n).trim())); return hit ? { name: hit[1], url: hit[2] } : { name: String(n).trim(), url: null }; };
+function etNow() {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map((p) => [p.type, p.value]));
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, minutes: Number(parts.hour) * 60 + Number(parts.minute) };
+}
+const dayLabel = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+const watchLiveNow = (t, r) => { const n = etNow(); return L.tvWindows(t, r).some((w) => L.windowLive(w, n.date, n.minutes)); };
+
+function renderWatch(ds) {
+  if (!S.watch) return '';
+  const { t, r } = ds;
+  const lb = S.lb[t.week];
+  const windows = L.tvWindows(t, r);
+  const now = etNow();
+  const espnNets = (lb && lb.event && lb.event.broadcasts) || [];
+  // App buttons: every network in the schedule plus any ESPN lists, de-duplicated.
+  const nets = [];
+  for (const n of [...windows.flatMap((w) => w.networks), ...espnNets]) { const i = networkInfo(n); if (!nets.some((x) => x.name === i.name)) nets.push(i); }
+  let body = '';
+  if (windows.length) {
+    const byDay = new Map();
+    for (const w of windows) { if (!byDay.has(w.date)) byDay.set(w.date, []); byDay.get(w.date).push(w); }
+    body += [...byDay].map(([date, list]) => `<div class="tv-day ${date === now.date ? 'today' : ''}">
+      <div class="tv-day-h">${esc(dayLabel(date))}${date === now.date ? '<span class="tv-today">Today</span>' : ''}</div>
+      ${list.map((w) => { const on = L.windowLive(w, now.date, now.minutes); return `<div class="tv-row ${on ? 'on' : ''}">
+        <div class="tv-time">${esc(w.start)}${w.end ? ` – ${esc(w.end)}` : ''}</div>
+        <div class="tv-nets">${w.networks.map((n) => `<span class="tv-net">${esc(networkInfo(n).name)}</span>`).join('')}${on ? '<span class="watch-live">LIVE NOW</span>' : ''}</div>
+      </div>`; }).join('')}
+    </div>`).join('');
+  } else {
+    body += `<div class="empty" style="padding:16px 8px">TV times for this tournament haven't been posted yet.${espnNets.length ? '' : '<br><span class="faint">Check back during tournament week.</span>'}</div>`;
+  }
+  if (nets.length) {
+    body += `<div class="tv-apps-h">Watch on</div><div class="tv-apps">${nets.map((n) => n.url
+      ? `<a class="tv-app" href="${n.url}" target="_blank" rel="noopener">${esc(n.name)}<span aria-hidden="true">↗</span></a>`
+      : `<span class="tv-app plain">${esc(n.name)}</span>`).join('')}</div>`;
+  }
+  return `<div class="sheet-backdrop" data-close-watch></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="How to watch ${esc(t.name)}">
+    <div class="sheet-grab" data-close-watch></div>
+    <div class="sheet-head">
+      <div class="sheet-title"><div class="sheet-name">How to Watch</div><div class="sheet-sub muted">${esc(t.name)} · all times ET</div></div>
+      <button class="btn sm" type="button" data-close-watch>Close</button>
+    </div>
+    <div class="sheet-body">${body}</div>
+  </div>`;
+}
+
+// Commissioner: TV windows (ET) for How to Watch.
+function readTvRows() {
+  return [...document.querySelectorAll('.tv-edit-row')].map((row) => ({
+    date: row.querySelector('[data-tv="date"]').value,
+    start: row.querySelector('[data-tv="start"]').value,
+    end: row.querySelector('[data-tv="end"]').value,
+    networks: row.querySelector('[data-tv="networks"]').value,
+  }));
+}
+function renderTvEditor(ds) {
+  const { t, r } = ds;
+  const w = t.week;
+  S.tvDraft = S.tvDraft || {};
+  const days = L.tournamentDays(t);
+  const saved = (r.tv && r.tv.length ? r.tv : t.tv || []).map((x) => ({ ...x, networks: (x.networks || []).join(', ') }));
+  const rows = S.tvDraft[w] || (saved.length ? saved : [{ date: days[0], start: '', end: '', networks: '' }]);
+  const source = r.tv && r.tv.length ? 'Your times' : t.tv ? 'Default times (built in)' : 'None yet';
+  const lines = rows.map((x, i) => `<div class="tv-edit-row">
+      <select data-tv="date" aria-label="Day">${days.map((d) => `<option value="${d}" ${x.date === d ? 'selected' : ''}>${esc(dayLabel(d))}</option>`).join('')}</select>
+      <input data-tv="start" value="${esc(x.start)}" placeholder="2:30 PM" aria-label="Start time ET" autocomplete="off">
+      <input data-tv="end" value="${esc(x.end)}" placeholder="5:00 PM" aria-label="End time ET" autocomplete="off">
+      <input data-tv="networks" value="${esc(x.networks)}" placeholder="NBC, Peacock" aria-label="Networks" autocomplete="off">
+      <button class="btn sm" type="button" data-tvdel="${i}" aria-label="Remove TV window ${i + 1}">✕</button>
+    </div>`).join('');
+  return `<section class="card"><div class="card-h"><h2>TV schedule</h2><span class="right faint" style="font-size:12px">${source}</span></div>
+    <div class="card-b form">
+      <div class="help">Shown in <b>How to Watch</b>. One line per TV window, in Eastern time. Networks are comma-separated (Golf Channel, NBC, Peacock, CBS, Paramount+, ESPN+).</div>
+      <div class="tv-edit">${lines}</div>
+      <div class="row"><button class="btn" type="button" id="tvAdd">+ Add TV window</button><button class="btn primary" type="button" id="tvSave">Save TV schedule</button>${r.tv && r.tv.length ? '<button class="btn" type="button" id="tvReset">Reset</button>' : ''}</div>
+    </div>
+  </section>`;
+}
+
 // ── MMGW index ──
 function renderMMGW(ds, lb) {
   const { r, fmt, picks } = ds;
@@ -772,6 +867,8 @@ function renderAdmin() {
 
   ${renderMoonshots(ds)}
 
+  ${renderTvEditor(ds)}
+
   <section class="card"><div class="card-h"><h2>DraftKings odds</h2></div>
     <div class="card-b form">
       <div class="help">Copy the outright winner list from DraftKings (or any sheet) and paste it here. One golfer per line, like <code>Scottie Scheffler +450</code>. A name line followed by an odds line also works. Golfers that aren't on ESPN yet get added to the draft list.</div>
@@ -887,7 +984,7 @@ function render() {
     .filter((el) => el.type !== 'file' && (el.type === 'checkbox' ? el.checked !== el.defaultChecked : el.tagName === 'SELECT' ? [...el.options].some((o) => o.selected !== o.defaultSelected) : el.value !== el.defaultValue))
     .map((el) => [el.id, el.type === 'checkbox' ? el.checked : el.value]);
   S.skipDirty = false;
-  document.documentElement.classList.toggle('overlay-open', !!(S.teamsExpanded || S.card) && S.route.tab === 'week');
+  document.documentElement.classList.toggle('overlay-open', !!(S.teamsExpanded || S.card || S.watch) && S.route.tab === 'week');
   view.innerHTML = S.route.tab === 'money' ? renderMoney() : S.route.tab === 'schedule' ? renderSchedule() : S.route.tab === 'admin' ? renderAdmin() : renderWeek();
   for (const [id, v] of dirty) {
     const el = document.getElementById(id);
@@ -904,6 +1001,8 @@ document.addEventListener('click', async (e) => {
   const tap = e.target.closest('[data-card]');
   if (tap && !e.target.closest('button')) { openScorecard(tap.dataset.card, tap.dataset.round ? Number(tap.dataset.round) : null); return; }
   if (e.target.closest('[data-close-card]')) { S.card = null; return render(); }
+  if (e.target.closest('#howToWatch')) { S.watch = true; return render(); }
+  if (e.target.closest('[data-close-watch]')) { S.watch = false; return render(); }
   const rt = e.target.closest('[data-card-round]');
   if (rt) { if (S.card) { S.card.round = Number(rt.dataset.cardRound); render(); } return; }
   const el = e.target.closest('button, tr[data-week]');
@@ -933,6 +1032,23 @@ document.addEventListener('click', async (e) => {
     }
     await loadAll();
     return render();
+  }
+
+  if (el.id === 'tvAdd' || el.dataset.tvdel != null || el.id === 'tvSave' || el.id === 'tvReset') {
+    const w = S.adminWeek;
+    S.tvDraft = S.tvDraft || {};
+    const cur = readTvRows();
+    if (el.id === 'tvAdd') { const last = cur[cur.length - 1]; S.tvDraft[w] = [...cur, { date: last ? last.date : L.tournamentDays(tourn(w))[0], start: '', end: '', networks: '' }]; S.skipDirty = true; return render(); }
+    if (el.dataset.tvdel != null) { cur.splice(Number(el.dataset.tvdel), 1); S.tvDraft[w] = cur; S.skipDirty = true; return render(); }
+    if (el.id === 'tvReset' && !confirm('Remove your TV times for this week and go back to the default (if any)?')) return;
+    const tv = el.id === 'tvReset' ? [] : cur.filter((x) => x.start.trim());
+    try {
+      await api('/api/admin', { pin: S.adminPin, action: 'setWeek', week: w, patch: { tv } });
+      delete S.tvDraft[w];
+      toast(el.id === 'tvReset' ? 'TV times reset' : `TV schedule saved (${tv.length} window${tv.length === 1 ? '' : 's'})`);
+      S.skipDirty = true; await loadAll(); render();
+    } catch (err) { toast(err.message, true); }
+    return;
   }
 
   if (el.id === 'msAdd' || el.dataset.msdel != null || el.id === 'msSave') {
@@ -1009,6 +1125,7 @@ document.addEventListener('click', async (e) => {
 const num = (v) => (String(v).trim() === '' ? null : Number(v));
 
 document.addEventListener('input', (e) => {
+  if (e.target.dataset && e.target.dataset.tv != null) { S.tvDraft = S.tvDraft || {}; S.tvDraft[S.adminWeek] = readTvRows(); }
   if (e.target.dataset && e.target.dataset.ms != null) {
     S.msDraft = S.msDraft || {};
     S.msDraft[S.adminWeek] = [...document.querySelectorAll('[data-ms]')].map((i) => i.value);
@@ -1099,7 +1216,7 @@ function whoAmI() {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target.id === 'lbSearch') { e.target.blur(); return; } // close the phone keyboard
   if (e.key !== 'Escape') return;
-  if (S.card) { S.card = null; render(); } else if (S.teamsExpanded) { S.teamsExpanded = false; render(); }
+  if (S.watch) { S.watch = false; render(); } else if (S.card) { S.card = null; render(); } else if (S.teamsExpanded) { S.teamsExpanded = false; render(); }
 });
 let resizeT;
 window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (S.teamsExpanded) render(); }, 150); });

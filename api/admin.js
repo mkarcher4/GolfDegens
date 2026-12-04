@@ -21,9 +21,16 @@ export default wrap(async (req, res) => {
 
     case 'setWeek': { // { week, patch: { order, rounds, stake, frlStake, espnEventId, draftLocked } }
       needWeek();
-      const allowed = ['order', 'rounds', 'stake', 'frlStake', 'espnEventId', 'draftLocked', 'frl'];
+      const allowed = ['order', 'rounds', 'stake', 'frlStake', 'espnEventId', 'draftLocked', 'frl', 'tv'];
       const patch = {};
       for (const k of allowed) if (k in (b.patch || {})) patch[k] = b.patch[k] === '' || b.patch[k] === null ? undefined : b.patch[k];
+      if (Array.isArray(patch.tv)) {
+        // TV windows: { date: 'YYYY-MM-DD', start: '2:30 PM', end: '5:00 PM', networks: ['NBC', 'Peacock'] } (ET)
+        const bad = patch.tv.find((w) => !/^\d{4}-\d{2}-\d{2}$/.test(String(w.date)) || L.parseClock(w.start) == null || (w.end && L.parseClock(w.end) == null));
+        if (bad) return send(res, 400, { error: `Couldn't read the TV time "${bad.start || ''}${bad.end ? `–${bad.end}` : ''}". Use times like 2:30 PM.` });
+        patch.tv = patch.tv.map((w) => ({ date: w.date, start: String(w.start).trim(), end: String(w.end || '').trim(), networks: (Array.isArray(w.networks) ? w.networks : String(w.networks || '').split(',')).map((n) => String(n).trim()).filter(Boolean) }));
+        if (!patch.tv.length) patch.tv = undefined;
+      }
       if (patch.order) {
         const ord = patch.order.map((d) => String(d).toUpperCase());
         if (ord.length !== config.degens.length || !config.degens.every((d) => ord.includes(d))) return send(res, 400, { error: `Order must include each of ${config.degens.join(', ')} once` });

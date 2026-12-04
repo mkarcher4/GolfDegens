@@ -310,3 +310,18 @@ test('FRL is decided only when every golfer has finished round 1', () => {
   // Same day, before anyone has teed off: not decided
   assert.equal(L.computeResults(L.normalizeEspnEvent(ev([g('1', 'A', 0, 0), g('2', 'B', 0, 0)], 1)), {}).frlFinal, false);
 });
+
+test('How to Watch: TV windows, clock parsing, live now, ESPN networks', () => {
+  const hero = schedule.find((t) => t.week === 33);
+  const w = L.tvWindows(hero, {});
+  assert.equal(w.length, 6);
+  assert.deepEqual(L.tournamentDays(hero), ['2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06']);
+  assert.deepEqual(['2:30 PM', '12:00 PM', '12:30am', '14:45', '11:30 AM', 'noonish'].map(L.parseClock), [870, 720, 30, 885, 690, null]);
+  assert.deepEqual(w.map((x) => L.windowLive(x, '2026-12-05', 15 * 60)), [false, false, false, true, false, false]);
+  assert.equal(w.some((x) => L.windowLive(x, '2026-12-05', 17 * 60)), false); // ends at 5:00
+  // commissioner list overrides the built-in default
+  const mine = L.tvWindows(hero, { tv: [{ date: '2026-12-06', start: '6:00 PM', end: '8:00 PM', networks: 'ESPN+, Peacock' }] });
+  assert.deepEqual(mine, [{ date: '2026-12-06', start: '6:00 PM', end: '8:00 PM', networks: ['ESPN+', 'Peacock'] }]);
+  assert.deepEqual(L.tvWindows(schedule.find((t) => t.week === 4), {}), []); // nothing posted
+  assert.deepEqual(L.broadcastNames({ broadcasts: [{ names: ['Golf Channel', 'NBC'] }], geoBroadcasts: [{ media: { shortName: 'Peacock' } }, { media: { shortName: 'NBC' } }] }), ['Golf Channel', 'NBC', 'Peacock']);
+});

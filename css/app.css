@@ -419,3 +419,29 @@ html.overlay-open, html.overlay-open body { overflow: hidden; }
 /* FRL badge in Tournament Scoring: pinned to the cell corner, takes no space in the layout */
 td.has-frl { position: relative; }
 .frl-badge.frl-corner { position: absolute; top: 2px; right: 2px; margin: 0; padding: 0 3px; font-size: 8px; line-height: 1.45; border-radius: 3px; pointer-events: none; z-index: 1; }
+
+/* ── How to Watch ── */
+.watch-row { display: flex; justify-content: center; margin-top: 10px; }
+.watch-btn { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.35);
+  background: rgba(255,255,255,.12); color: #fff; font-weight: 700; font-size: 13px; }
+.watch-btn:active { background: rgba(255,255,255,.22); }
+.watch-live { display: inline-block; padding: 1px 6px; border-radius: 4px; background: var(--red); color: #fff; font-size: 10px; font-weight: 800; letter-spacing: .5px; }
+.tv-day { border: 1px solid var(--line); border-radius: 12px; margin-bottom: 10px; overflow: hidden; }
+.tv-day.today { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue) inset; }
+.tv-day-h { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #F6F8FA; font-weight: 800; color: var(--navy); font-size: 14px; }
+.tv-today { font-size: 11px; font-weight: 800; color: #fff; background: var(--blue); padding: 1px 7px; border-radius: 999px; }
+.tv-row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-top: 1px solid var(--line); }
+.tv-row.on { background: #FFF4F4; }
+.tv-time { flex: none; width: 162px; white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 14px; }
+.tv-nets { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tv-net { padding: 2px 8px; border-radius: 6px; background: var(--blue-soft); color: var(--navy); font-weight: 700; font-size: 12.5px; }
+.tv-apps-h { font-size: 12px; font-weight: 800; letter-spacing: .5px; text-transform: uppercase; color: var(--ink-2); margin: 14px 2px 8px; }
+.tv-apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.tv-app { display: flex; align-items: center; justify-content: space-between; gap: 6px; height: 42px; padding: 0 14px; border-radius: 11px; background: var(--navy);
+  color: #fff; font-weight: 700; text-decoration: none; font-size: 14px; }
+.tv-app.plain { background: #EEF1F5; color: var(--ink-2); }
+@media (max-width: 400px) { .tv-row { gap: 8px; padding: 9px 10px; } .tv-time { width: 146px; font-size: 13px; } .tv-net { padding: 2px 6px; font-size: 12px; } }
+.tv-edit { display: grid; gap: 8px; }
+.tv-edit-row { display: grid; grid-template-columns: 1.2fr 1fr 1fr 1.6fr auto; gap: 6px; align-items: center; }
+.tv-edit-row select, .tv-edit-row input { width: 100%; min-width: 0; height: 36px; border: 1px solid var(--line); border-radius: 8px; padding: 0 8px; background: #fff; }
+@media (max-width: 600px) { .tv-edit-row { grid-template-columns: 1fr 1fr 1fr auto; } .tv-edit-row [data-tv="networks"] { grid-column: 1 / 4; } .tv-edit-row button { grid-row: 1; grid-column: 4; } }

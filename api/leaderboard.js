@@ -43,7 +43,7 @@ export default wrap(async (req, res) => {
     ts: Date.now(),
     available: true,
     final: lb.state === 'post',
-    event: { id: lb.id, name: lb.name, state: lb.state, period: lb.period, detail: lb.detail, start: lb.start },
+    event: { id: lb.id, name: lb.name, state: lb.state, period: lb.period, detail: lb.detail, start: lb.start, broadcasts: lb.broadcasts },
     players: lb.players.map(slim),
     results,
   };

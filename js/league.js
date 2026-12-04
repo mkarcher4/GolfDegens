@@ -60,6 +60,7 @@ export function parseSchedule(rows, year) {
       tier: Number(r.tiers ?? r.tier ?? 3),
       // More than one course listed (e.g. "Pebble Beach Golf Links, Spyglass Hill") => no FRL that week.
       multiCourse: /,/.test(String(r.course || '')),
+      tv: Array.isArray(r.tv) ? r.tv : null, // default TV windows (ET) if the schedule supplies them
       start,
       end,
     };
@@ -355,6 +356,7 @@ export function normalizeEspnEvent(ev) {
     period,
     detail: type.shortDetail || type.detail || '',
     start: ev.date || comp.date || null,
+    broadcasts: broadcastNames(comp, ev),
     players,
   };
 }
@@ -676,4 +678,55 @@ export function buildScorecard(cards, golferKey) {
     };
   });
   return { name: p.name, id: p.id, key: golferKey, rounds };
+}
+
+// ───────────────────────── How to Watch ─────────────────────────
+// ESPN lists networks as broadcasts: [{ names: ["Golf Channel", "NBC"] }] and/or
+// geoBroadcasts: [{ media: { shortName: "ESPN+" } }]. Collect them, de-duplicated.
+export function broadcastNames(comp, ev) {
+  const out = [];
+  const add = (n) => { const v = String(n || '').trim(); if (v && !out.some((x) => x.toLowerCase() === v.toLowerCase())) out.push(v); };
+  for (const src of [comp || {}, ev || {}]) {
+    for (const b of src.broadcasts || []) { (b.names || []).forEach(add); if (b.media) add(b.media.shortName || b.media.name); }
+    for (const b of src.geoBroadcasts || []) if (b.media) add(b.media.shortName || b.media.name);
+  }
+  return out;
+}
+
+// The four tournament days (Thu–Sun, or Wed–Sat for a Saturday finish): the last four days of the week.
+export function tournamentDays(t) {
+  const days = [];
+  for (let k = 3; k >= 0; k--) {
+    const d = new Date(`${t.end}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - k);
+    days.push(d.toISOString().slice(0, 10));
+  }
+  return days;
+}
+
+// "2:30 PM" / "14:30" / "2:30pm" → minutes after midnight (ET). null if unreadable.
+export function parseClock(s) {
+  const m = String(s || '').trim().match(/^(\d{1,2})(?::(\d{2}))?\s*([ap])?\.?\s*m?\.?$/i);
+  if (!m) return null;
+  let h = Number(m[1]); const min = Number(m[2] || 0);
+  if (h > 23 || min > 59) return null;
+  const ap = (m[3] || '').toLowerCase();
+  if (ap === 'p' && h < 12) h += 12;
+  if (ap === 'a' && h === 12) h = 0;
+  return h * 60 + min;
+}
+
+// TV windows for a week: commissioner's list, else the schedule's default, sorted by day and start.
+export function tvWindows(t, rec) {
+  const list = (rec && Array.isArray(rec.tv) && rec.tv.length ? rec.tv : t.tv) || [];
+  return list
+    .filter((w) => w && w.date && parseClock(w.start) != null)
+    .map((w) => ({ date: w.date, start: w.start, end: w.end || '', networks: (Array.isArray(w.networks) ? w.networks : String(w.networks || '').split(',')).map((n) => String(n).trim()).filter(Boolean) }))
+    .sort((a, b) => a.date.localeCompare(b.date) || parseClock(a.start) - parseClock(b.start));
+}
+
+// Is this window on the air at the given moment (ET date + minutes)?
+export function windowLive(w, todayISO, nowMinutes) {
+  const s = parseClock(w.start), e = parseClock(w.end);
+  return w.date === todayISO && s != null && e != null && nowMinutes >= s && nowMinutes < e;
 }
