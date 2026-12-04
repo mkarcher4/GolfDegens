@@ -817,7 +817,23 @@ function renderMoney() {
   const s = season();
   const anyDfl = s.standings.some((r) => r.dfls);
   const leader = s.standings[0];
-  const rows = s.standings.map((r, i) => `<tr class="${r.degen === S.me ? 'me' : ''} ${i === 0 && r.winnings > 0 ? 'leader' : ''}">
+  // Sortable: tap a header (tap again to flip). Default is most winnings.
+  const msort = S.moneySort || 'winnings';
+  const mval = { degen: null, wins: (r) => r.wins, frls: (r) => r.frls, mmgws: (r) => r.mmgws || 0, dfls: (r) => r.dfls, winnings: (r) => r.winnings, net: (r) => r.net };
+  const sorted = [...s.standings].sort((a, b) => {
+    const f = S.moneyFlip ? -1 : 1;
+    if (msort === 'degen') return f * a.degen.localeCompare(b.degen);
+    return f * (mval[msort](b) - mval[msort](a)) || b.winnings - a.winnings || a.degen.localeCompare(b.degen);
+  });
+  const mth = (key, label, cls, title = '') => {
+    const on = msort === key;
+    const arrow = on ? `<span class="st-arrow">${(key === 'degen') !== !!S.moneyFlip ? '▲' : '▼'}</span>` : '';
+    return `<th class="${cls} st-sort ${on ? 'on' : ''}" data-msort="${key}"${title ? ` title="${title}"` : ''}>${label}${arrow}</th>`;
+  };
+  // Even widths: Degen, then equal count columns, then two equal money columns.
+  const nCounts = anyDfl ? 4 : 3;
+  const colgroup = `<colgroup><col style="width:17%">${Array.from({ length: nCounts }, () => `<col style="width:${(51 / nCounts).toFixed(2)}%">`).join('')}<col style="width:16%"><col style="width:16%"></colgroup>`;
+  const rows = sorted.map((r) => `<tr class="${r.degen === S.me ? 'me' : ''} ${r === leader && r.winnings > 0 ? 'leader' : ''}">
     <td class="sticky-col">${degenTag(r.degen)}</td>
     <td class="c num">${r.wins}</td>
     <td class="c num">${r.frls}</td>
@@ -840,7 +856,7 @@ function renderMoney() {
   <section class="card">
     <div class="card-h"><h2>Season Money Leaderboard</h2></div>
     <div class="scroll"><table class="money">
-      <thead><tr><th class="sticky-col m-degen">Degen</th><th class="c m-n">Wins</th><th class="c m-n">FRLs</th><th class="c m-n m-mm" title="MMGW wins">MMGW</th>${anyDfl ? '<th class="c m-n">DFL</th>' : ''}<th class="r m-amt"><span class="lbl-full">Winnings</span><span class="lbl-short">Won</span></th><th class="r m-amt">Net</th></tr></thead>
+      ${colgroup}<thead><tr>${mth('degen', 'Degen', 'sticky-col m-degen')}${mth('wins', 'Wins', 'c m-n')}${mth('frls', 'FRLs', 'c m-n')}${mth('mmgws', 'MMGW', 'c m-n m-mm', 'MMGW wins')}${anyDfl ? mth('dfls', 'DFL', 'c m-n') : ''}${mth('winnings', '<span class="lbl-full">Winnings</span><span class="lbl-short">Won</span>', 'r m-amt')}${mth('net', 'Net', 'r m-amt')}</tr></thead>
       <tbody>${rows}</tbody>
     </table></div>
     <div class="note"><b>Winnings</b> (Won) = money collected from the other Degens. <b>Net</b> = winnings minus stakes paid out on pots you didn't win (all six nets add up to $0).</div>
@@ -1380,7 +1396,7 @@ document.addEventListener('click', async (e) => {
   if (e.target.closest('[data-close-watch]')) { S.watch = false; return render(); }
   const rt = e.target.closest('[data-card-round]');
   if (rt) { if (S.card) { S.card.round = Number(rt.dataset.cardRound); render(); } return; }
-  const el = e.target.closest('button, tr[data-week], .si[data-week], th[data-ssort]');
+  const el = e.target.closest('button, tr[data-week], .si[data-week], th[data-ssort], th[data-msort]');
   // Tapping a collapsible table's title row (not one of its buttons) folds it too.
   const ch = !el && e.target.closest('.card-h.collapsible');
   if (ch) { const k = ch.closest('section.card').dataset.collapse; if (k) toggleCollapse(k); return; }
@@ -1407,6 +1423,7 @@ document.addEventListener('click', async (e) => {
   }
   if (el.id === 'statsMore') { S.statsAll = true; const tb = $('#statsRows'); if (tb) { const st = draftStats(); tb.innerHTML = statsRowsHtml(st).html; el.remove(); } return; }
   if (el.dataset.collapseKey) { toggleCollapse(el.dataset.collapseKey); return; }
+  if (el.dataset.msort) { const k = el.dataset.msort; S.moneyFlip = (S.moneySort || 'winnings') === k ? !S.moneyFlip : false; S.moneySort = k; return render(); }
   if (el.id === 'statsSortWins') {
     // Toggle: sort by wins (for the Degens/years picked), or back to most drafted.
     S.statsSort = S.statsSort === 'wins' ? 'total' : 'wins';
