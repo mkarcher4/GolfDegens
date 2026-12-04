@@ -1253,16 +1253,21 @@ function renderPickEditor(ds) {
 }
 
 // ───────────────────────── Render & events ─────────────────────────
-// Collapsible tables on This Week: tap the title row to fold a table down to just its title.
+// Collapsible tables on This Week and Stats: tap the title row to fold a table down to just its title.
 // Remembered on this phone.
-const COLLAPSIBLE = { 'Tournament Scoring': 'scoring', 'MMGW Index': 'mmgw', 'First Round Leader': 'frl', 'Degen Leaderboard': 'lb' };
+const COLLAPSIBLE = {
+  'Tournament Scoring': 'scoring', 'MMGW Index': 'mmgw', 'First Round Leader': 'frl', 'Degen Leaderboard': 'lb',
+  'Golfer Draft History': 'st-history', 'Degen Profiles': 'st-profiles', 'Most Loyal Pairings': 'st-pairs', 'Season Records': 'st-records',
+};
+// Titles that change with the season ("2027 Season Draft Tracker").
+const collapseKeyFor = (title) => COLLAPSIBLE[title] || (/Season Draft Tracker$/.test(title) ? 'st-tracker' : null);
 let collapsed = {};
 try { collapsed = JSON.parse(localStorage.getItem('gd.collapsed') || '{}') || {}; } catch { collapsed = {}; }
 const CHEV = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function decorateCollapsibles(root) {
   for (const sec of root.querySelectorAll('section.card')) {
     const head = sec.querySelector(':scope > .card-h'), h2 = head && head.querySelector('h2');
-    const key = h2 && COLLAPSIBLE[h2.textContent.trim()];
+    const key = h2 && collapseKeyFor(h2.textContent.trim());
     if (!key || head.querySelector('.collapse-btn')) continue;
     const shut = !!collapsed[key];
     sec.dataset.collapse = key;
@@ -1307,7 +1312,7 @@ function render() {
   S.skipDirty = false;
   document.documentElement.classList.toggle('overlay-open', !!(S.teamsExpanded || S.card || S.watch) && S.route.tab === 'week');
   view.innerHTML = S.route.tab === 'money' ? renderMoney() : S.route.tab === 'schedule' ? renderSchedule() : S.route.tab === 'stats' ? renderStats() : S.route.tab === 'admin' ? renderAdmin() : renderWeek();
-  if (S.route.tab === 'week') decorateCollapsibles(view);
+  if (S.route.tab === 'week' || S.route.tab === 'stats') decorateCollapsibles(view);
   for (const [id, v] of dirty) {
     const el = document.getElementById(id);
     if (!el || ['draftSearch', 'lbSearch', 'statsSearch'].includes(id)) continue;
