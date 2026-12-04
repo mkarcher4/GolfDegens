@@ -589,3 +589,12 @@ td[style*="color:#fff"] .st-dots em { color: #FFE08A; }
 .si-k { font-size: 10.5px; font-weight: 800; letter-spacing: .4px; text-transform: uppercase; color: var(--ink-3); }
 .si-g { color: var(--ink); font-weight: 600; }
 .si-g .flag { margin-right: 3px; }
+/* Draft alerts row on the Draft board */
+.push-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 14px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--ink-2); background: #F7F9FC; }
+.push-row span { flex: 1; min-width: 12em; }
+.push-row b { color: var(--ink); }
+/* Cut line in the Degen Leaderboard */
+tr.cut-line td { padding: 0 !important; height: 26px; border-top: 2px dashed #D9534F; background: #FFF5F5; text-align: center; }
+tr.cut-line span { font-size: 11px; font-weight: 800; letter-spacing: .4px; text-transform: uppercase; color: #B42318; }
+/* MMGW winner badge */
+.mmgw-badge { display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 4px; background: #fff; color: #0B6E3A; font-size: 10px; font-weight: 800; letter-spacing: .3px; vertical-align: 1px; }

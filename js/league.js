@@ -437,7 +437,8 @@ export function effectiveResults(rec) {
     frlFinal: o.frl != null ? true : !!auto.frlFinal,
     frlLeaders: o.frl != null ? asList(o.frl) : auto.frlLeaders || [],
     dfl: o.dfl != null ? asList(o.dfl) : auto.dfl || [],
-    overridden: { winner: o.winner != null, frl: o.frl != null, dfl: o.dfl != null },
+    mmgw: o.mmgw != null ? (o.mmgw === 'none' ? [] : [].concat(o.mmgw)) : (auto.mmgw || []),
+    overridden: { winner: o.winner != null, frl: o.frl != null, dfl: o.dfl != null, mmgw: o.mmgw != null },
   };
 }
 
@@ -480,7 +481,7 @@ export function mmgwFor(degenPicks, lb, fmt) {
 export function computeSeason(tournaments, records, config, opts = {}) {
   const degens = config.degens;
   const N = degens.length;
-  const table = Object.fromEntries(degens.map((d) => [d, { degen: d, wins: 0, frls: 0, dfls: 0, winnings: 0, net: 0 }]));
+  const table = Object.fromEntries(degens.map((d) => [d, { degen: d, wins: 0, frls: 0, dfls: 0, mmgws: 0, winnings: 0, net: 0 }]));
   const weeks = [];
   let frlStake = Number(config.frlBase);
 
@@ -500,7 +501,7 @@ export function computeSeason(tournaments, records, config, opts = {}) {
   for (const t of tournaments) {
     // opts.onlyYear: count money/wins only for that year's tournaments (FRL rollovers still carry through).
     tbl = !opts.onlyYear || Number(String(t.start).slice(0, 4)) === opts.onlyYear
-      ? table : Object.fromEntries(degens.map((d) => [d, { wins: 0, frls: 0, dfls: 0, winnings: 0, net: 0 }]));
+      ? table : Object.fromEntries(degens.map((d) => [d, { wins: 0, frls: 0, dfls: 0, mmgws: 0, winnings: 0, net: 0 }]));
     const rec = records[t.week] || {};
     const fmt = weekFormat(t, rec);
     const picks = rec.picks || [];
@@ -515,6 +516,7 @@ export function computeSeason(tournaments, records, config, opts = {}) {
       golfFrl: res.frlLeaders.map((p) => p.name), golfFrlFlags: res.frlLeaders.map((p) => p.flag || null), frlDegens: [],
       dfl: res.dfl.map((p) => p.name), dflDegens: [],
       final: res.final, frlFinal: res.frlFinal, drafted, frlRolled: false, noFrl: !frlActive(t, rec),
+      mmgwStake: Number(rec.mmgwStake) > 0 ? Number(rec.mmgwStake) : 0, mmgwDegens: [],
     };
 
     if (drafted && res.final && res.winner) {
@@ -542,6 +544,16 @@ export function computeSeason(tournaments, records, config, opts = {}) {
       }
     } else if (rec.frlStake != null && rec.frlStake !== '') {
       frlStake = weekFrl; // manual stake set for a week not yet decided carries forward
+    }
+
+    // MMGW: tracked every week (bragging rights); money only when the Commish turns on the side pot.
+    if (drafted && res.final && res.mmgw.length) {
+      const ws = res.mmgw.filter((d) => degens.includes(d));
+      if (ws.length) {
+        w.mmgwDegens = ws;
+        ws.forEach((d) => tbl[d].mmgws++);
+        if (w.mmgwStake > 0) settle('mmgw', w.mmgwStake, ws);
+      }
     }
 
     if (drafted && fmt.dfl && res.final && res.dfl.length) {
@@ -911,4 +923,60 @@ export function applyTeeTimes(competitors, times) {
     if (t && !(c.status && c.status.teeTime)) c.status = { ...(c.status || {}), teeTime: t };
   }
   return competitors;
+}
+
+// ── Cut line ──
+// How many make the cut (top N and ties), and after which round. The Commish can override per week.
+export const CUT_OPTIONS = [
+  ['auto', 'Auto (by tournament)'], ['none', 'No cut'], ['50', 'Top 50 & ties'], ['50+10', 'Top 50 & ties + within 10'],
+  ['60', 'Top 60 & ties'], ['65', 'Top 65 & ties'], ['70', 'Top 70 & ties'],
+];
+function cutPreset(v) {
+  if (v === 'none') return { n: 0 };
+  if (v === '50+10') return { n: 50, within: 10 };
+  const n = Number(v);
+  return n > 0 ? { n } : null;
+}
+export function cutRuleFor(t, rec = {}) {
+  const pre = rec.cut && rec.cut !== 'auto' ? cutPreset(String(rec.cut)) : null;
+  const name = String((t && t.name) || '');
+  const round = /american express/i.test(name) ? 3 : 2;   // AmEx cuts after 54 holes
+  if (pre) return { ...pre, round };
+  if (t && t.rounds && t.rounds < 4) return { n: 0, round };   // short app formats (e.g. the Hero bonus)
+  if (/sentry|hero world|tour championship|st\.? jude|bmw championship|pebble beach|rbc heritage|truist|travelers|cadillac|ryder|presidents cup|tgl/i.test(name)) return { n: 0, round };
+  if (/masters/i.test(name)) return { n: 50, round };
+  if (/genesis|arnold palmer|memorial/i.test(name)) return { n: 50, within: 10, round };
+  if (/u\.?s\.? open/i.test(name)) return { n: 60, round };
+  if (/the open|open championship|pga championship/i.test(name)) return { n: 70, round };
+  if (/zurich/i.test(name)) return { n: 0, round };          // team event: cut is by team, not shown
+  return { n: 65, round };
+}
+// Where the cut falls on the leaderboard: projected while the cut rounds are being played,
+// then the real line once ESPN marks players CUT. Returns null when there's nothing to draw.
+export function cutLine(ev, rule) {
+  if (!ev || !rule || !rule.n) return null;
+  const players = ev.players || [];
+  if (players.some((p) => p.status === 'cut')) return { kind: 'final' };
+  if (ev.state !== 'in' || (ev.period || 1) > rule.round) return null;
+  const scored = players.filter((p) => p.status === 'active' && p.toPar != null).sort((a, b) => a.toPar - b.toPar);
+  if (scored.length <= rule.n) return null;
+  let score = scored[rule.n - 1].toPar;
+  if (rule.within) score = Math.max(score, scored[0].toPar + rule.within);
+  const making = scored.filter((p) => p.toPar <= score).length;
+  return { kind: 'projected', score, making };
+}
+
+// MMGW winner(s) for a finished week: the Degen(s) with the lowest MMGW Index (ties split).
+// Teams that missed the cut can't win it.
+export function mmgwResult(picks, lb, fmt, degens) {
+  if (!lb || !lb.players || !lb.players.length || !(picks || []).length) return { winners: [], scores: {} };
+  const scores = {};
+  for (const d of degens) {
+    const m = mmgwFor((picks || []).filter((p) => p.degen === d), lb, fmt);
+    scores[d] = m.cut ? null : m.score;
+  }
+  const vals = Object.values(scores).filter((v) => v != null);
+  if (!vals.length) return { winners: [], scores };
+  const best = Math.min(...vals);
+  return { winners: degens.filter((d) => scores[d] === best), scores, best };
 }

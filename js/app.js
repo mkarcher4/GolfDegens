@@ -42,6 +42,62 @@ function toast(msg, err) {
   toast._t = setTimeout(() => (t.className = 'toast'), 2600);
 }
 
+// ───────────────────────── Draft alerts (web push) ─────────────────────────
+// iPhone only allows them in the app added to the Home Screen (iOS 16.4+).
+const PUSH = {
+  supported: 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window,
+  standalone: window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true,
+  ios: /iPhone|iPad|iPod/.test(navigator.userAgent),
+  on: false,
+  busy: false,
+};
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').then(async (reg) => {
+    if (!PUSH.supported) return;
+    const sub = await reg.pushManager.getSubscription();
+    PUSH.on = !!sub && Notification.permission === 'granted';
+    if (PUSH.on && S.me) api('/api/push', { action: 'subscribe', degen: S.me, sub: sub.toJSON(), pin: S.pin }).catch(() => {});
+    if ($('#pushRow')) $('#pushRow').outerHTML = pushRowHtml();
+  }).catch(() => {});
+}
+function pushRowHtml() {
+  if (!S.me) return '';
+  let inner;
+  if (PUSH.ios && !PUSH.standalone) inner = '<span>🔔 To get an alert when you’re on the clock, add Golf Degens to your Home Screen (Share › Add to Home Screen) and open it from there.</span>';
+  else if (!PUSH.supported) inner = '<span>🔔 This browser can’t show draft alerts.</span>';
+  else if (Notification.permission === 'denied') inner = '<span>🔔 Alerts are blocked for this app. Turn them on in your phone’s Settings › Notifications.</span>';
+  else if (PUSH.on) inner = `<span>🔔 Draft alerts on for <b>${esc(S.me)}</b></span><button type="button" class="btn sm" id="pushTest">Test</button><button type="button" class="btn sm" id="pushOff">Turn off</button>`;
+  else inner = `<span>🔔 Get an alert when you’re on the clock</span><button type="button" class="btn sm primary" id="pushOn"${PUSH.busy ? ' disabled' : ''}>Turn on</button>`;
+  return `<div class="push-row" id="pushRow">${inner}</div>`;
+}
+const b64ToBytes = (s) => { const p = '='.repeat((4 - (s.length % 4)) % 4); const raw = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(raw, (c) => c.charCodeAt(0)); };
+async function pushTurnOn() {
+  PUSH.busy = true;
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') throw new Error('Alerts weren’t allowed');
+    const reg = await navigator.serviceWorker.ready;
+    const { publicKey } = await api('/api/push');
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(publicKey) });
+    await api('/api/push', { action: 'subscribe', degen: S.me, sub: sub.toJSON(), pin: S.pin });
+    PUSH.on = true;
+    toast('Draft alerts on');
+  } catch (e) { toast(e.message || 'Couldn’t turn on alerts', true); }
+  PUSH.busy = false;
+  if ($('#pushRow')) $('#pushRow').outerHTML = pushRowHtml();
+}
+async function pushTurnOff() {
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if (sub) { await api('/api/push', { action: 'unsubscribe', endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe(); }
+  } catch {}
+  PUSH.on = false;
+  toast('Draft alerts off');
+  if ($('#pushRow')) $('#pushRow').outerHTML = pushRowHtml();
+}
+
 // ───────────────────────── Data loading ─────────────────────────
 async function loadAll() {
   const d = await api('/api/state?all=1');
@@ -267,6 +323,10 @@ function renderPots(ds, sw, res, players, own, ev) {
   let html = `<div class="pots">
     <div class="pot ${mainCls}"><div class="lbl">Winner pot</div><div class="amt num">$${stake * (N - 1)} <small>$${stake}/Degen</small></div></div>
     <div class="pot ${frlCls}"><div class="lbl">FRL pot</div>${frlAmt}</div>`;
+  const swk = season().weeks.find((x) => x.week === t.week) || {};
+  if (swk.mmgwStake) {
+    html += `<div class="pot ${(swk.mmgwDegens || []).length ? 'won' : ''}"><div class="lbl">MMGW pot</div><div class="amt num">$${swk.mmgwStake * (N - 1)} <small>$${swk.mmgwStake}/Degen</small></div></div>`;
+  }
   if (fmt.dfl) {
     html += `<div class="pot"><div class="lbl">DFL pot</div><div class="amt num">$${S.config.dflStake * (N - 1)} <small>$${S.config.dflStake}/Degen</small></div></div>`;
   }
@@ -307,6 +367,7 @@ function renderDraft(ds, players) {
       <div class="clock">${clock ? esc(clock.degen) : '—'}</div>
       <div class="meta">${mine ? '<b>You\'re on the clock.</b> ' : 'On the clock · '}Round ${clock.round} of ${totalRounds}${clock.dfl ? ' · <b>DFL round</b> — pick who finishes dead last' : ''}${r.draftLocked ? ' · <b>Draft locked</b>' : ''}</div>
     </div>
+    ${pushRowHtml()}
     <div class="order-strip">${upcoming.map((s, i) => `<span class="slot ${i === 0 ? 'now' : ''} ${s.degen === S.me ? 'me' : ''}">${i === 0 ? '▶ ' : ''}${esc(s.degen)}<span class="faint" style="font-weight:500"> ${s.pick}</span></span>`).join('')}</div>
     <div class="search">
       <span class="search-box"><input id="draftSearch" type="search" placeholder="Search ${pool.length} golfers" value="${esc(S.draftSearch)}" autocomplete="off"><button type="button" class="search-x" data-clear="draftSearch" aria-label="Clear search">×</button></span>
@@ -628,23 +689,27 @@ function renderTvEditor(ds) {
 }
 
 // ── MMGW index ──
+const cutLabel = (rule) => (!rule || !rule.n ? 'no cut' : `top ${rule.n} & ties${rule.within ? ` + within ${rule.within}` : ''}`);
+
 function renderMMGW(ds, lb) {
   const { r, fmt, picks } = ds;
   const degens = (r.order && r.order.length ? r.order : [...new Set(picks.map((p) => p.degen))]);
   if (!degens.length) return `<section class="card"><div class="card-h"><h2>MMGW Index</h2></div><div class="empty faint">No teams yet.</div></section>`;
   const rows = degens.map((d) => ({ d, m: L.mmgwFor(picks.filter((p) => p.degen === d), lb, fmt) }));
+  const sw = season().weeks.find((x) => x.week === ds.t.week) || {};
+  const won = new Set(sw.mmgwDegens || []);
   rows.sort((a, b) => (a.m.cut - b.m.cut) || ((a.m.score ?? 999) - (b.m.score ?? 999)));
   let rank = 0, last = null;
   const body = rows.map((x, i) => {
     if (!x.m.cut && x.m.score !== last) { rank = i + 1; last = x.m.score; }
     const counting = x.m.counted.map((k) => ((lb && lb.players) || []).find((p) => p.key === k)).filter(Boolean);
     const flags = counting.map((p) => (p.flag ? `<img class="flag sm" src="${esc(p.flag)}" alt="" title="${esc(`${p.name} ${L.fmtToPar(p.toPar)}`)}" loading="lazy" onerror="this.remove()">` : '')).join('');
-    return `<tr class="${x.d === S.me ? 'me' : ''}"><td class="rank num">${x.m.cut || x.m.score == null ? '' : rank}</td><td class="mm-degen">${degenTag(x.d)}${flags ? `<span class="mm-flags">${flags}</span>` : ''}</td><td class="r">${x.m.cut ? '<span class="cut-badge">CUT</span>' : scoreCell(x.m.score)}</td></tr>`;
+    return `<tr class="${x.d === S.me ? 'me' : ''}"><td class="rank num">${x.m.cut || x.m.score == null ? '' : rank}</td><td class="mm-degen">${degenTag(x.d)}${won.has(x.d) ? '<span class="mmgw-badge" title="MMGW winner">MMGW</span>' : ''}${flags ? `<span class="mm-flags">${flags}</span>` : ''}</td><td class="r">${x.m.cut ? '<span class="cut-badge">CUT</span>' : scoreCell(x.m.score)}</td></tr>`;
   }).join('');
   return `<section class="card">
     <div class="card-h"><h2>MMGW Index</h2></div>
     <table class="mmgw"><tbody>${body}</tbody></table>
-    <div class="note">${fmt.dfl ? 'No cut at the TOUR Championship. DFL pick not included.' : `Fewer than ${fmt.mmgwCount} golfers making the cut = CUT.`} Bragging rights only.</div>
+    <div class="note">${fmt.dfl ? 'No cut at the TOUR Championship. DFL pick not included.' : `Fewer than ${fmt.mmgwCount} golfers making the cut = CUT.`} ${sw.mmgwStake ? `$${sw.mmgwStake}/Degen side pot this week; ties split.` : 'Bragging rights only this week.'}</div>
   </section>`;
 }
 
@@ -694,14 +759,24 @@ function lbRowsHtml(ds, lb, own) {
   // Search by golfer name (accents and punctuation ignored, so "aberg" finds Åberg).
   const q = L.nameKey(S.lbSearch || '');
   if (q) rows = rows.filter((p) => p.key.includes(q));
+  // Cut line: projected during the cut rounds, then the real line once ESPN marks players CUT.
+  const rule = L.cutRuleFor(ds.t, ds.r);
+  const cut = L.cutLine({ state: lb && lb.event && lb.event.state, period: lb && lb.event && lb.event.period, players }, rule);
+  let cutDrawn = false;
+  const cutRow = () => {
+    cutDrawn = true;
+    const txt = cut.kind === 'final' ? 'Missed the cut' : `Projected cut ${L.fmtToPar(cut.score)} · ${cutLabel(rule)}`;
+    return `<tr class="cut-line"><td colspan="6"><span>${txt}</span></td></tr>`;
+  };
   const body = rows.map((p) => {
+    const before = cut && !cutDrawn && ((cut.kind === 'final' && p.status === 'cut') || (cut.kind === 'projected' && p.status === 'active' && p.toPar != null && p.toPar > cut.score)) ? cutRow() : '';
     const d = own.reg.get(p.key);
     const dd = own.dfl.get(p.key);
     const out = p.status !== 'active';
     // Before a golfer tees off, show the tee time in the Today column (also covers snapshots cached before teeTimeStr existed).
     const tee = p.teeTimeStr || (/^\d{1,2}:\d{2}(AM|PM)$/.test(p.thru || '') ? p.thru : null);
     const degenCell = d ? degenTag(d) : dd ? `${degenTag(dd)} <span class="faint" style="font-size:11px">DFL</span>` : '<span class="undrafted">Undrafted</span>';
-    return `<tr class="tappable ${d || dd ? 'drafted' : ''} ${out ? 'cut-row' : ''} ${(d || dd) === S.me && S.me ? 'me' : ''}" data-card="${esc(p.name)}">
+    return `${before}<tr class="tappable ${d || dd ? 'drafted' : ''} ${out ? 'cut-row' : ''} ${(d || dd) === S.me && S.me ? 'me' : ''}" data-card="${esc(p.name)}">
       <td class="pos num sticky-col">${esc(p.pos)}</td>
       <td class="golfer-cell" title="${esc(p.name)}">${pFlag(p)}<span class="nm-full">${esc(p.name)}</span><span class="nm-short">${esc(shortName(p.name))}</span>${moons.has(p.key) ? MOON : ''}${frlKeys.has(p.key) ? FRL_BADGE : ''}</td>
       <td class="c">${out ? `<span class="score num out-score">${p.toPar == null ? p.status.toUpperCase() : L.fmtToPar(p.toPar)}</span>` : scoreCell(p.toPar)}</td>
@@ -746,6 +821,7 @@ function renderMoney() {
     <td class="sticky-col">${degenTag(r.degen)}</td>
     <td class="c num">${r.wins}</td>
     <td class="c num">${r.frls}</td>
+    <td class="c num">${r.mmgws || 0}</td>
     ${anyDfl ? `<td class="c num">${r.dfls}</td>` : ''}
     <td class="r num amt">${money(r.winnings)}</td>
     <td class="r num ${r.net > 0 ? 'pos-amt' : r.net < 0 ? 'neg-amt' : ''}">${r.net > 0 ? '+' : ''}${money(r.net)}</td>
@@ -764,7 +840,7 @@ function renderMoney() {
   <section class="card">
     <div class="card-h"><h2>Season Money Leaderboard</h2></div>
     <div class="scroll"><table class="money">
-      <thead><tr><th class="sticky-col">Degen</th><th class="c">Wins</th><th class="c">FRLs</th>${anyDfl ? '<th class="c">DFL</th>' : ''}<th class="r">Winnings</th><th class="r">Net</th></tr></thead>
+      <thead><tr><th class="sticky-col">Degen</th><th class="c">Wins</th><th class="c">FRLs</th><th class="c" title="MMGW wins">MMGW</th>${anyDfl ? '<th class="c">DFL</th>' : ''}<th class="r">Winnings</th><th class="r">Net</th></tr></thead>
       <tbody>${rows}</tbody>
     </table></div>
     <div class="note"><b>Winnings</b> = money collected from the other Degens. <b>Net</b> = winnings minus stakes paid out on pots you didn't win (all six nets add up to $0).</div>
@@ -1092,6 +1168,10 @@ function renderAdmin() {
           <option value="" ${!r.frl ? 'selected' : ''}>Auto (${t.multiCourse ? 'off — multi-course' : 'on'})</option>
           <option value="on" ${r.frl === 'on' ? 'selected' : ''}>On</option>
           <option value="off" ${r.frl === 'off' ? 'selected' : ''}>Off (no FRL, pot carries)</option></select></div>
+        <div class="field"><label for="wkMmgw">MMGW side pot</label><select id="wkMmgw">
+          ${[['', 'Off ($0, bragging rights)'], ['5', '$5 / Degen'], ['10', '$10 / Degen']].map(([v, l]) => `<option value="${v}" ${String(r.mmgwStake || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        <div class="field"><label for="wkCut">Cut line</label><select id="wkCut">
+          ${L.CUT_OPTIONS.map(([v, l]) => `<option value="${v === 'auto' ? '' : v}" ${(r.cut || '') === (v === 'auto' ? '' : v) ? 'selected' : ''}>${v === 'auto' ? `Auto (${cutLabel(L.cutRuleFor(t, {}))})` : l}</option>`).join('')}</select></div>
         <div class="field"><label for="wkEspn">ESPN event ID</label><input id="wkEspn" inputmode="numeric" placeholder="auto" value="${esc(r.espnEventId ?? '')}"></div>
       </div>
       <div class="help">Leave a box blank to use the default. Payout = stake × ${N - 1}. Changing a stake updates the season leaderboard right away.</div>
@@ -1327,6 +1407,9 @@ document.addEventListener('click', async (e) => {
   }
   if (el.id === 'statsMore') { S.statsAll = true; const tb = $('#statsRows'); if (tb) { const st = draftStats(); tb.innerHTML = statsRowsHtml(st).html; el.remove(); } return; }
   if (el.dataset.collapseKey) { toggleCollapse(el.dataset.collapseKey); return; }
+  if (el.id === 'pushOn') return pushTurnOn();
+  if (el.id === 'pushOff') return pushTurnOff();
+  if (el.id === 'pushTest') { api('/api/push', { action: 'test', degen: S.me, pin: S.pin }).then((r) => toast(r.sent ? 'Test alert sent' : 'No phones signed up for alerts', !r.sent)).catch((e) => toast(e.message, true)); return; }
   if (el.dataset.clear) {
     // The small × in a search box: empty it, run the same update as typing, keep the keyboard up.
     const inp = document.getElementById(el.dataset.clear);
@@ -1415,7 +1498,7 @@ document.addEventListener('click', async (e) => {
     case 'adminLogout': S.adminPin = ''; localStorage.removeItem('gd.adminPin'); return render();
     case 'saveWeek': {
       const order = [...document.querySelectorAll('[data-order]')].map((s) => s.value);
-      const patch = { rounds: num($('#wkRounds').value), stake: num($('#wkStake').value), frlStake: num($('#wkFrl').value), espnEventId: $('#wkEspn').value.trim() || null, draftLocked: $('#wkLock').checked || null, frl: $('#wkFrlMode').value || null };
+      const patch = { rounds: num($('#wkRounds').value), stake: num($('#wkStake').value), frlStake: num($('#wkFrl').value), espnEventId: $('#wkEspn').value.trim() || null, draftLocked: $('#wkLock').checked || null, frl: $('#wkFrlMode').value || null, mmgwStake: num($('#wkMmgw').value), cut: $('#wkCut').value || null };
       if (order.every(Boolean)) patch.order = order;
       else if (order.some(Boolean)) return toast('Fill all six draft slots (or none)', true);
       if (String(patch.espnEventId ?? '') !== String(rec(w).espnEventId ?? '')) delete S.lb[w];

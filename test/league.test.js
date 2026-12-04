@@ -446,3 +446,57 @@ test('tee times from the leaderboard feed reach the Today column', () => {
   const ab = n.players.find((p) => p.name === 'Ludvig Aberg');
   assert.equal(ab.teeTimeStr, '12:40PM');
 });
+
+test('cut rules and projected cut line', () => {
+  const rule = (name, rec) => L.cutRuleFor({ name, rounds: 6 }, rec);
+  assert.deepEqual(rule('WM Phoenix Open'), { n: 65, round: 2 });
+  assert.equal(rule('The Sentry').n, 0);
+  assert.equal(rule('Masters Tournament').n, 50);
+  assert.deepEqual(rule('The Genesis Invitational'), { n: 50, within: 10, round: 2 });
+  assert.equal(rule('The American Express').round, 3);
+  assert.equal(rule('WM Phoenix Open', { cut: 'none' }).n, 0);
+  assert.equal(rule('The Sentry', { cut: '70' }).n, 70);
+  const mk = (n, f) => Array.from({ length: n }, (_, i) => ({ status: 'active', toPar: f(i) }));
+  const ev = { state: 'in', period: 2, players: mk(100, (i) => Math.floor(i / 10) - 5) };   // 10 at each score from -5
+  const c = L.cutLine(ev, { n: 65, round: 2 });
+  assert.deepEqual(c, { kind: 'projected', score: 1, making: 70 });      // 65th is +1, ties take it to 70
+  assert.equal(L.cutLine({ ...ev, period: 3 }, { n: 65, round: 2 }), null);
+  assert.equal(L.cutLine(ev, { n: 0, round: 2 }), null);
+  const w = L.cutLine(ev, { n: 50, within: 10, round: 2 });
+  assert.equal(w.score, 5);                                                // leader -5, within 10 → +5
+  assert.deepEqual(L.cutLine({ ...ev, players: [...ev.players, { status: 'cut', toPar: 9 }] }, { n: 65, round: 2 }), { kind: 'final' });
+});
+
+test('MMGW winners tracked every week; side pot only when turned on', () => {
+  const phx = schedule.find((x) => x.week === 4), gen = schedule.find((x) => x.week === 5);
+  const fin = { final: true, winner: { name: 'Nobody', key: 'nobody' }, frlFinal: true, frlLeaders: [{ name: 'Nobody', key: 'nobody' }] };
+  const picks = [{ degen: 'CC', golfer: { name: 'A' } }];
+  const records = {
+    4: { picks, result: { ...fin, mmgw: ['MK'] } },                       // $0: tracked only
+    5: { picks, mmgwStake: 5, result: { ...fin, mmgw: ['GW', 'JR'] } },    // $5 pot, tie splits
+  };
+  const s = L.computeSeason([phx, gen], records, cfg);
+  const g = (d) => s.standings.find((r) => r.degen === d);
+  assert.equal(g('MK').mmgws, 1);
+  assert.equal(g('MK').winnings, 0);
+  assert.equal(g('GW').mmgws, 1);
+  assert.equal(g('GW').winnings, 30 / 2 - 5);            // pool $30 split two ways, minus own $5
+  assert.equal(g('CC').net, -5);
+  assert.deepEqual(s.weeks[1].mmgwDegens, ['GW', 'JR']);
+  assert.equal(s.weeks[1].mmgwStake, 5);
+  // Override from the Commish wins over the automatic result.
+  const s2 = L.computeSeason([gen], { 5: { ...records[5], override: { mmgw: ['CC'] } } }, cfg);
+  assert.deepEqual(s2.weeks[0].mmgwDegens, ['CC']);
+});
+
+test('mmgwResult picks the lowest index; cut teams cannot win', () => {
+  const fmt = { mmgwCount: 1 };
+  const lb = { players: [
+    { name: 'A', key: 'a', status: 'active', toPar: -8, rounds: [] },
+    { name: 'B', key: 'b', status: 'active', toPar: -3, rounds: [] },
+    { name: 'C', key: 'c', status: 'cut', toPar: 4, rounds: [] },
+  ] };
+  const picks = [{ degen: 'CC', golfer: { name: 'A' } }, { degen: 'GW', golfer: { name: 'B' } }, { degen: 'JR', golfer: { name: 'C' } }];
+  const r = L.mmgwResult(picks, lb, fmt, ['CC', 'GW', 'JR']);
+  assert.deepEqual(r.winners, ['CC']);
+});

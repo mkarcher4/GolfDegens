@@ -37,6 +37,11 @@ export default wrap(async (req, res) => {
   const lb = L.normalizeEspnEvent(raw);
   if (rec.override && Array.isArray(rec.override.wd)) lb.players = L.applyManualWd(lb.players, rec.override.wd);
   const results = L.computeResults(lb, fmt);
+  // MMGW winner once the tournament is final.
+  if (results.final) {
+    const [picks] = await store.lists([K.picks(week)]);
+    results.mmgw = L.mmgwResult(picks, lb, fmt, config.degens).winners;
+  } else results.mmgw = [];
   const body = {
     week,
     v: 2,
@@ -56,9 +61,10 @@ export default wrap(async (req, res) => {
   const changed = prev.final !== results.final || prev.frlFinal !== results.frlFinal
     || JSON.stringify(prev.winner) !== JSON.stringify(results.winner)
     || JSON.stringify(prev.frlLeaders) !== JSON.stringify(results.frlLeaders)
-    || JSON.stringify(prev.dfl) !== JSON.stringify(results.dfl);
+    || JSON.stringify(prev.dfl) !== JSON.stringify(results.dfl)
+    || JSON.stringify(prev.mmgw || []) !== JSON.stringify(results.mmgw || []);
   const patch = {};
-  if (changed && (results.frlFinal || results.final || prev.final || prev.frlFinal)) patch.result = { final: results.final, frlFinal: results.frlFinal, winner: results.winner, frlLeaders: results.frlLeaders, dfl: results.dfl };
+  if (changed && (results.frlFinal || results.final || prev.final || prev.frlFinal)) patch.result = { final: results.final, frlFinal: results.frlFinal, winner: results.winner, frlLeaders: results.frlLeaders, dfl: results.dfl, mmgw: results.mmgw };
   if (Object.keys(patch).length) { await patchWeek(week, patch); if (patch.result) await bump(); }
 
   send(res, 200, body, cacheHeaders(body));

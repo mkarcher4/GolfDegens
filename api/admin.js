@@ -21,7 +21,7 @@ export default wrap(async (req, res) => {
 
     case 'setWeek': { // { week, patch: { order, rounds, stake, frlStake, espnEventId, draftLocked } }
       needWeek();
-      const allowed = ['order', 'rounds', 'stake', 'frlStake', 'espnEventId', 'draftLocked', 'frl', 'tv'];
+      const allowed = ['order', 'rounds', 'stake', 'frlStake', 'espnEventId', 'draftLocked', 'frl', 'tv', 'cut', 'mmgwStake'];
       const patch = {};
       for (const k of allowed) if (k in (b.patch || {})) patch[k] = b.patch[k] === '' || b.patch[k] === null ? undefined : b.patch[k];
       if (Array.isArray(patch.tv)) {
@@ -111,7 +111,7 @@ export default wrap(async (req, res) => {
       const cur = ((await store.get(K.week(week))) || {}).override || {};
       const norm = (v) => (v == null || v === '' ? undefined : v === 'none' ? 'none' : Array.isArray(v) ? v.filter(Boolean) : v);
       const next = { ...cur };
-      for (const k of ['winner', 'frl', 'dfl', 'wd']) if (k in b) next[k] = norm(b[k]);
+      for (const k of ['winner', 'frl', 'dfl', 'wd', 'mmgw']) if (k in b) next[k] = norm(b[k]);
       if (next.wd === 'none') delete next.wd;
       for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k];
       await patchWeek(week, { override: Object.keys(next).length ? next : undefined });

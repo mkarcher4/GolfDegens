@@ -3,6 +3,7 @@
 import * as store from '../server/store.js';
 import * as L from '../js/league.js';
 import { K, loadConfig, loadSchedule, bump, send, body, pinOk, isAdmin, wrap } from '../server/common.js';
+import { notifyDegen } from '../server/webpush.js';
 
 export default wrap(async (req, res) => {
   if (req.method !== 'POST') return send(res, 405, { error: 'POST only' });
@@ -38,5 +39,18 @@ export default wrap(async (req, res) => {
     return send(res, 409, { error: 'Someone picked at the same moment — refreshing', picks: now });
   }
   await bump();
-  send(res, 200, { ok: true, pick, picks: [...picks, pick] });
+  // Tell whoever is on the clock now (best effort; never blocks the pick).
+  const all = [...picks, pick];
+  const next = L.onTheClock(rec.order, fmt, all);
+  if (next && next.degen !== clock.degen) {
+    try {
+      await notifyDegen(next.degen, {
+        title: 'You’re on the clock',
+        body: `${t.name}: Round ${next.round}, pick ${next.pick}. ${clock.degen} took ${name}.`,
+        url: `/#/week/${week}`,
+        tag: `gd-clock-${week}`,
+      });
+    } catch (e) { console.warn('push failed', e.message); }
+  }
+  send(res, 200, { ok: true, pick, picks: all });
 });
