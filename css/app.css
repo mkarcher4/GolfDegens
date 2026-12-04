@@ -589,3 +589,4 @@ td[style*="color:#fff"] .st-dots em { color: #FFE08A; }
 .si-k { font-size: 10.5px; font-weight: 800; letter-spacing: .4px; text-transform: uppercase; color: var(--ink-3); }
 .si-g { color: var(--ink); font-weight: 600; }
 .si-g .flag { margin-right: 3px; }
+.pot .amt.no-frl { color: var(--ink-3); font-size: 22px; }

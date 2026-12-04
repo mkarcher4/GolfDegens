@@ -247,14 +247,6 @@ function renderWeek() {
   return html;
 }
 
-function projectedLeader(players) {
-  // Only golfers who have played at least one hole. Before the first tee shot ESPN lists the
-  // whole field at "E", which would make everyone "tied for the lead".
-  const alive = players.filter((p) => p.status === 'active' && p.toPar != null && (p.rounds || []).some((r) => r && (r.holes > 0 || r.strokes)));
-  if (!alive.length) return [];
-  const best = Math.min(...alive.map((p) => p.toPar));
-  return alive.filter((p) => p.toPar === best);
-}
 const ownerLabel = (map, key) => map.get(key) || 'Undrafted';
 
 function renderPots(ds, sw, res, players, own, ev) {
@@ -262,50 +254,21 @@ function renderPots(ds, sw, res, players, own, ev) {
   const N = S.config.degens.length;
   const stake = L.stakeFor(t, r, S.config);
   const frl = sw.frlStake ?? S.config.frlBase;
-  const fmtNames = (arr) => arr.map((p) => `${pFlag(p)}<b>${esc(p.name)}</b> (${esc(ownerLabel(own.reg, p.key))})`).join(', ');
-
-  // Main pot
-  let mainWho = 'Draft hasn\'t started';
-  let mainCls = '';
-  if (res.final && res.winner) {
-    const d = own.reg.get(res.winner.key);
-    mainWho = d ? `${degenTag(d)} wins with ${pFlag(res.winner)}<b>${esc(res.winner.name)}</b>` : `${pFlag(res.winner)}<b>${esc(res.winner.name)}</b> won — Undrafted, no payout`;
-    mainCls = d ? 'won' : '';
-  } else if (ev && ev.state === 'in') {
-    const lead = projectedLeader(players);
-    mainWho = lead.length ? `${lead.length > 1 ? `Tied for the lead (T1, ${L.fmtToPar(lead[0].toPar)})` : `Leader (${L.fmtToPar(lead[0].toPar)})`}: ${fmtNames(lead)}` : 'Waiting for the first tee shot';
-  } else if (ds.picks.length) mainWho = ds.complete ? 'Drafted — waiting on Thursday' : 'Draft in progress';
-  else if (ds.hasOrder) mainWho = 'Draft order is set';
-
-  // FRL pot
-  let frlWho, frlCls = '';
-  if (sw.noFrl) {
-    frlWho = `<b>No FRL this week</b> (${t.multiCourse && r.frl !== 'off' ? 'multi-course event' : 'turned off'}). $${frl}/Degen carries to next week.`;
-  } else if (res.frlFinal) {
+  // Cards show just the pot; green when a Degen has won it, amber when the FRL rolled over.
+  const mainCls = res.final && res.winner && own.reg.get(res.winner.key) ? 'won' : '';
+  let frlCls = '';
+  if (!sw.noFrl && res.frlFinal) {
     const owners = res.frlLeaders.map((p) => own.reg.get(p.key));
-    if (owners.length && owners.every(Boolean)) {
-      frlWho = `${[...new Set(owners)].map(degenTag).join(' ')} ${owners.length > 1 ? 'split' : 'wins'} · ${res.frlLeaders.map((p) => `${pFlag(p)}${esc(p.name)}`).join(', ')}`;
-      frlCls = 'won';
-    } else {
-      frlWho = `${res.frlLeaders.length ? `${fmtNames(res.frlLeaders)} — ` : ''}no winner, rolls to $${frl + S.config.frlStep}`;
-      frlCls = 'rolled';
-    }
-  } else {
-    const lb = S.lb[t.week];
-    const lead = lb && lb.results ? lb.results.r1Leaders || [] : [];
-    frlWho = lead.length && ev && ev.state === 'in' ? `${lead.length > 1 ? 'Tied for R1 lead' : 'R1 leader'}: ${fmtNames(lead)}` : (frl > S.config.frlBase ? `Rolled over ${frl - S.config.frlBase}×` : 'Solo first-round leader');
+    frlCls = owners.length && owners.every(Boolean) ? 'won' : 'rolled';
   }
-
+  const frlAmt = sw.noFrl
+    ? '<div class="amt no-frl">No FRL</div>'
+    : `<div class="amt num">$${frl * (N - 1)} <small>$${frl}/Degen</small></div>`;
   let html = `<div class="pots">
-    <div class="pot ${mainCls}"><div class="lbl">Winner pot</div><div class="amt num">$${stake * (N - 1)} <small>$${stake}/Degen</small></div><div class="who">${mainWho}</div></div>
-    <div class="pot ${frlCls}"><div class="lbl">FRL pot</div><div class="amt num">$${frl * (N - 1)} <small>$${frl}/Degen</small></div><div class="who">${frlWho}</div></div>`;
+    <div class="pot ${mainCls}"><div class="lbl">Winner pot</div><div class="amt num">$${stake * (N - 1)} <small>$${stake}/Degen</small></div></div>
+    <div class="pot ${frlCls}"><div class="lbl">FRL pot</div>${frlAmt}</div>`;
   if (fmt.dfl) {
-    let dflWho = 'Golfer who finishes dead last';
-    if (res.final && res.dfl.length) {
-      const owners = res.dfl.map((p) => own.dfl.get(p.key));
-      dflWho = owners.every(Boolean) ? `${[...new Set(owners)].map(degenTag).join(' ')} · ${res.dfl.map((p) => `${pFlag(p)}${esc(p.name)}`).join(', ')}` : `${res.dfl.map((p) => `${pFlag(p)}${esc(p.name)}`).join(', ')} — Undrafted, no payout`;
-    }
-    html += `<div class="pot"><div class="lbl">DFL pot</div><div class="amt num">$${S.config.dflStake * (N - 1)} <small>$${S.config.dflStake}/Degen</small></div><div class="who">${dflWho}</div></div>`;
+    html += `<div class="pot"><div class="lbl">DFL pot</div><div class="amt num">$${S.config.dflStake * (N - 1)} <small>$${S.config.dflStake}/Degen</small></div></div>`;
   }
   return html + '</div>';
 }
