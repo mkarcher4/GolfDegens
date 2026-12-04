@@ -866,7 +866,7 @@ const STATS_PAGE = 40;
 function statsRowsFiltered(st) {
   const d = S.statsDegen || 'all';
   const q = L.nameKey(S.statsQuery || '');
-  let rows = st.rows.filter((r) => (d === 'all' || r.by[d] > 0) && (!q || r.key.includes(q)));
+  let rows = statsYearRows(st).filter((r) => r.total > 0 && (d === 'all' || r.by[d] > 0) && (!q || r.key.includes(q)));
   const sort = S.statsSort || 'total';
   const byName = (a, b) => a.golfer.localeCompare(b.golfer);
   // Natural direction: most-first for counts, A–Z for names, earliest-first for avg round. Tapping a header again flips it.
@@ -903,19 +903,21 @@ function statsHeadHtml(st) {
   };
   return `<tr><th>#</th>${th('name', 'Golfer', 'sticky-col')}${th('total', 'Total')}${th('avg', 'Avg Rd', 'c', 'Average draft round')}
     ${S.config.degens.map((d) => th(`d${d}`, d, `c ${S.statsDegen === d ? 'hl' : ''}`)).join('')}
-    ${st.years.map((y) => th(`y${y}`, y)).join('')}${th('wins', 'Wins', 'c', 'Tournaments won while drafted')}</tr>`;
+    ${st.years.map((y) => th(`y${y}`, y, `c ${String(y) === S.statsYear ? 'hl' : ''}`)).join('')}${th('wins', 'Wins', 'c', 'Tournaments won while drafted')}</tr>`;
 }
 // Header tiles follow the table's filters: Degen chip, search, and a year picked in the sort menu.
+// Every golfer row as seen for the selected year chip.
+function statsYearRows(st) {
+  const y = S.statsYear || 'all';
+  return y === 'all' ? st.rows : st.rows.map((r) => L.draftRowForYear(r, y));
+}
 function statsTilesHtml(st, rows) {
   const d = S.statsDegen && S.statsDegen !== 'all' ? S.statsDegen : null;
-  const sort = S.statsSort || 'total';
-  // The sheet history has picks by Degen and by year, but not by Degen per year, so a year only narrows "All".
-  const y = !d && sort.startsWith('y') ? sort.slice(1) : null;
-  const n = (row) => (d ? row.by[d] : y ? row.years[y] || 0 : row.total);
+  const n = (row) => (d ? row.by[d] : row.total);
   const picks = rows.reduce((a, row) => a + n(row), 0);
   const golfers = rows.filter((row) => n(row) > 0).length;
   const yrs = st.years;
-  const span = y || `${yrs[yrs.length - 1]}–${yrs[0]}`;
+  const span = S.statsYear && S.statsYear !== 'all' ? S.statsYear : `${yrs[yrs.length - 1]}–${yrs[0]}`;
   const who = [d, span, S.statsQuery ? `“${esc(S.statsQuery)}”` : ''].filter(Boolean).join(' · ');
   return `<div class="pot"><div class="lbl">Picks tracked</div><div class="amt num">${picks.toLocaleString()}</div><div class="who">${who}</div></div>
     <div class="pot"><div class="lbl">Golfers drafted</div><div class="amt num">${golfers}</div><div class="who">${who}</div></div>`;
@@ -924,7 +926,8 @@ function statsTilesHtml(st, rows) {
 function statsRowsHtml(st) {
   const rows = statsRowsFiltered(st);
   const degens = S.config.degens;
-  const max = Object.fromEntries(degens.map((d) => [d, Math.max(1, ...st.rows.map((r) => r.by[d]))]));
+  const all = statsYearRows(st);
+  const max = Object.fromEntries(degens.map((d) => [d, Math.max(1, ...all.map((r) => r.by[d]))]));
   const show = S.statsAll || S.statsQuery ? rows : rows.slice(0, STATS_PAGE);
   const heat = (n, m) => (n ? `background:rgba(11,79,156,${(0.08 + 0.55 * (n / m)).toFixed(2)});${n / m > 0.55 ? 'color:#fff;' : ''}` : '');
   const html = show.map((r, i) => `<tr>
@@ -933,7 +936,7 @@ function statsRowsHtml(st) {
       <td class="c num"><b>${r.total}</b></td>
       <td class="c num">${r.avgRound ?? '–'}</td>
       ${degens.map((d) => `<td class="c num st-heat ${S.statsDegen === d ? 'hl' : ''}" style="${heat(r.by[d], max[d])}">${r.by[d] || ''}</td>`).join('')}
-      ${st.years.map((y) => `<td class="c num ${y === Number(S.config.season) ? 'st-cur' : ''}">${r.years[y] || ''}</td>`).join('')}
+      ${st.years.map((y) => `<td class="c num ${String(y) === S.statsYear ? 'hl' : ''}">${r.years[y] || ''}</td>`).join('')}
       <td class="c num">${r.wins || ''}</td>
     </tr>`).join('') || `<tr><td colspan="${7 + degens.length + st.years.length}" class="empty">No golfers match.</td></tr>`;
   const more = show.length < rows.length ? `<button class="btn" type="button" id="statsMore">Show all ${rows.length} golfers</button>` : '';
@@ -953,8 +956,9 @@ function renderStats() {
 
   // Golfer table
   html += `<section class="card" id="statsCard" style="${S.statsHoldH ? `min-height:${S.statsHoldH}px` : ''}">
-    <div class="card-h"><h2>Golfer Draft History</h2><span class="right faint" style="font-size:12px">${firstYear}–${lastYear}</span></div>
+    <div class="card-h"><h2>Golfer Draft History</h2><span class="right faint" style="font-size:12px">${S.statsYear && S.statsYear !== 'all' ? S.statsYear : `${firstYear}–${lastYear}`}</span></div>
     <div class="filters">${[['all', 'All'], ...degens.map((d) => [d, d])].map(([k, l]) => `<button type="button" data-sdeg="${k}" aria-pressed="${(S.statsDegen || 'all') === k}">${esc(l)}</button>`).join('')}</div>
+    <div class="filters st-years">${[['all', 'All years'], ...[...yrs].sort((a, b) => a - b).map((y) => [String(y), String(y)])].map(([k, l]) => `<button type="button" data-syear="${k}" aria-pressed="${(S.statsYear || 'all') === k}">${l}</button>`).join('')}</div>
     <div class="search st-controls">
       <input id="statsSearch" type="search" placeholder="Search golfers" value="${esc(S.statsQuery || '')}" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Search golfers">
     </div>
@@ -1219,6 +1223,10 @@ document.addEventListener('click', async (e) => {
     S.statsDegen = el.dataset.sdeg; S.statsAll = false;
     const s0 = S.statsSort || 'total';
     if (s0 === 'total' || s0.startsWith('d')) { S.statsSort = S.statsDegen === 'all' ? 'total' : `d${S.statsDegen}`; S.statsFlip = false; }
+    return render();
+  }
+  if (el.dataset.syear) {
+    S.statsYear = el.dataset.syear; S.statsAll = false;
     return render();
   }
   if (el.dataset.ssort) {

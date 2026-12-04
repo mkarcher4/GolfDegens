@@ -741,7 +741,10 @@ export function windowLive(w, todayISO, nowMinutes) {
 export function buildDraftStats(history, tournaments, records, degens, season, historyWins = []) {
   const rows = new Map();
   const yearSet = new Set();
-  const blank = (name) => ({ golfer: name, key: nameKey(name), total: 0, by: Object.fromEntries(degens.map((d) => [d, 0])), years: {}, roundSum: 0, roundN: 0, wins: 0 });
+  const zeros = () => Object.fromEntries(degens.map((d) => [d, 0]));
+  const blank = (name) => ({ golfer: name, key: nameKey(name), total: 0, by: zeros(), years: {}, roundSum: 0, roundN: 0, wins: 0, yb: {}, winsBy: {} });
+  // yb[year] = { by: {degen: n}, roundSum, roundN } — lets the table filter by year (and by Degen within a year).
+  const ybFor = (r, y) => (r.yb[y] ||= { by: zeros(), roundSum: 0, roundN: 0 });
   for (const h of history || []) {
     const r = blank(h.golfer);
     r.total = h.total;
@@ -749,10 +752,15 @@ export function buildDraftStats(history, tournaments, records, degens, season, h
     for (const [y, n] of Object.entries(h.years || {})) { r.years[y] = n; yearSet.add(Number(y)); }
     r.roundSum = (h.avgRound || 0) * h.total;
     r.roundN = h.avgRound ? h.total : 0;
+    for (const [y, v] of Object.entries(h.ys || {})) {
+      const b = ybFor(r, y), n = Object.values(v.by || {}).reduce((a, x) => a + x, 0);
+      for (const d of degens) b.by[d] = (v.by && v.by[d]) || 0;
+      b.roundSum = (v.avg || 0) * n; b.roundN = v.avg ? n : 0;
+    }
     rows.set(r.key, r);
   }
   for (const w of historyWins) {
-    for (const g of w.golfers || []) { const r = rows.get(nameKey(g)); if (r) r.wins++; }
+    for (const g of w.golfers || []) { const r = rows.get(nameKey(g)); if (r) { r.wins++; r.winsBy[w.season] = (r.winsBy[w.season] || 0) + 1; } }
   }
   const winning = [], winningAll = [];
   const seasonDegens = Object.fromEntries(degens.map((d) => [d, { degen: d, picks: 0, wins: 0, frls: 0, winRounds: [], firstRound: 0 }]));
@@ -770,9 +778,11 @@ export function buildDraftStats(history, tournaments, records, degens, season, h
       r.total++;
       r.by[p.degen] = (r.by[p.degen] || 0) + 1;
       r.years[year] = (r.years[year] || 0) + 1;
-      if (!p.dfl && p.round) { r.roundSum += p.round; r.roundN++; }
+      const b = ybFor(r, year);
+      b.by[p.degen] = (b.by[p.degen] || 0) + 1;
+      if (!p.dfl && p.round) { r.roundSum += p.round; r.roundN++; b.roundSum += p.round; b.roundN++; }
       const won = !p.dfl && res.final && res.winner && res.winner.key === key;
-      if (won) { r.wins++; winningAll.push({ year, week: t.week, tournament: t.name, golfer: p.golfer.name, degen: p.degen }); }
+      if (won) { r.wins++; r.winsBy[year] = (r.winsBy[year] || 0) + 1; winningAll.push({ year, week: t.week, tournament: t.name, golfer: p.golfer.name, degen: p.degen }); }
       if (year === season && seasonDegens[p.degen]) {
         const s = seasonDegens[p.degen];
         s.picks++;
@@ -822,4 +832,17 @@ export function seasonRecords(historyRecords, live, degens) {
   const undrafted = { by: {}, wins: 0 };
   for (const y of years) { const u = historyRecords && historyRecords[y] && historyRecords[y].Undrafted; if (u) { undrafted.by[y] = u; undrafted.wins += u.wins; } }
   return { years, rows, undrafted };
+}
+
+// One golfer-row as seen for a single year ('all' = every year).
+export function draftRowForYear(r, year) {
+  if (!year || year === 'all') return r;
+  const b = r.yb && r.yb[year];
+  return {
+    ...r,
+    total: (r.years && r.years[year]) || 0,
+    by: b ? b.by : Object.fromEntries(Object.keys(r.by).map((d) => [d, 0])),
+    avgRound: b && b.roundN ? Math.round((b.roundSum / b.roundN) * 10) / 10 : null,
+    wins: (r.winsBy && r.winsBy[year]) || 0,
+  };
 }

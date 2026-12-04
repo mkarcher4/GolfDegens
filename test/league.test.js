@@ -386,3 +386,16 @@ test('computeSeason onlyYear counts that year but keeps the FRL rollover chain',
   assert.equal(y27.weeks[1].frlStake, 6);          // rolled from the Hero
   assert.equal(g(y27, 'CC').winnings, 100 + 30);
 });
+
+test('draft stats split by year and Degen', async () => {
+  const H = await import('../js/draft-history.js');
+  const s = L.buildDraftStats(H.default, schedule, {}, cfg.degens, 2027, H.HISTORY_WINS);
+  const cy = s.rows.find((r) => r.golfer === 'Cameron Young');
+  const y25 = L.draftRowForYear(cy, '2025');
+  assert.deepEqual([y25.total, y25.by.CC, y25.avgRound, y25.wins], [24, 16, 4, 1]);
+  assert.equal(L.draftRowForYear(cy, '2026').wins, 2);
+  for (const y of ['2024', '2025', '2026']) {
+    const sum = s.rows.reduce((a, r) => a + Object.values(L.draftRowForYear(r, y).by).reduce((x, n) => x + n, 0), 0);
+    assert.equal(sum, s.rows.reduce((a, r) => a + (r.years[y] || 0), 0));
+  }
+});
