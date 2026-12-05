@@ -671,3 +671,7 @@ tr.cut-line span { font-size: 11px; font-weight: 800; letter-spacing: .4px; text
 .hio-table th:nth-child(1), .hio-table td:nth-child(1) { width: 17%; }
 .hio-table th:nth-child(2), .hio-table td:nth-child(2) { width: 31%; }
 .hio-table th:nth-child(3), .hio-table td:nth-child(3) { width: 18%; white-space: nowrap; }
+
+/* Round-leader boards below the Degen Leaderboard */
+.round-leaders { margin-top: 14px; margin-bottom: 14px; }
+@media (min-width: 1100px) { .round-leaders.three { grid-template-columns: repeat(3, 1fr); } }

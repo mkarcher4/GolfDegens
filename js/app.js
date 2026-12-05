@@ -294,9 +294,16 @@ function renderWeek() {
 
   html += renderTeams(ds, players);
 
-  html += `<div class="grid-2" style="margin-bottom:14px">${renderMMGW(ds, lb)}${renderFrlCard(ds, sw, res, players, own)}</div>`;
-
-  html += renderLeaderboard(ds, lb, own);
+  // Once Round 2 starts, the round-leader boards (R1, then R2, then R3) move below the Degen Leaderboard.
+  const roundStarted = (n) => players.some((p) => p.rounds && p.rounds[n - 1] && p.rounds[n - 1].toPar != null);
+  if (!roundStarted(2)) {
+    html += `<div class="grid-2" style="margin-bottom:14px">${renderMMGW(ds, lb)}${renderFrlCard(ds, sw, res, players, own)}</div>`;
+    html += renderLeaderboard(ds, lb, own);
+  } else {
+    html += `<div style="margin-bottom:14px">${renderMMGW(ds, lb)}</div>`;
+    html += renderLeaderboard(ds, lb, own);
+    html += `<div class="grid-2 round-leaders${roundStarted(3) ? ' three' : ''}">${renderFrlCard(ds, sw, res, players, own)}${renderRoundLeaderCard(2, players, own)}${roundStarted(3) ? renderRoundLeaderCard(3, players, own) : ''}</div>`;
+  }
 
   html += renderTeamsFull(ds, players);
   html += renderScorecard(ds, own);
@@ -748,6 +755,27 @@ function renderFrlCard(ds, sw, res, players, own) {
     <table class="frl-table"><colgroup><col class="c-pos"><col class="c-golfer"><col class="c-par"><col class="c-degen"><col class="c-thru"></colgroup>
       <thead><tr><th>Pos</th><th>Golfer</th><th class="c">Score</th><th>Degen</th><th class="c">Thru</th></tr></thead><tbody>${rows}</tbody></table>
     <div class="note">Top 3 and ties after Round 1.${sw.noFrl ? ' No FRL this week, so this doesn’t count toward winnings.' : ''}</div></section>`;
+}
+
+// ── Second / third round leader boards: top 3 and ties on the total through that round (no bets) ──
+const ROUND_TITLES = { 2: 'Second Round Leader', 3: 'Third Round Leader' };
+function renderRoundLeaderCard(n, players, own) {
+  const thruN = players.filter((p) => p.rounds && p.rounds.length >= n && p.rounds.slice(0, n).every((r) => r && r.toPar != null));
+  const tot = (p) => p.rounds.slice(0, n).reduce((a, r) => a + r.toPar, 0);
+  const title = ROUND_TITLES[n];
+  if (!thruN.length) return `<section class="card"><div class="card-h"><h2>${title}</h2></div><div class="card-b"><div class="muted">Shows once Round ${n} scores come in.</div></div></section>`;
+  const posOf = (p) => thruN.filter((q) => tot(q) < tot(p)).length + 1;
+  const tied = (p) => thruN.filter((q) => tot(q) === tot(p)).length > 1;
+  const sorted = thruN.filter((p) => posOf(p) <= 3).sort((a, b) => tot(a) - tot(b) || (b.rounds[n - 1].holes - a.rounds[n - 1].holes) || a.order - b.order);
+  const rows = sorted.map((p) => {
+    const d = own.reg.get(p.key) || own.dfl.get(p.key);
+    const rn = p.rounds[n - 1];
+    return `<tr class="tappable ${d && d === S.me ? 'me' : ''}" data-card="${esc(p.name)}" data-round="${n}"><td class="pos num">${tied(p) ? 'T' : ''}${posOf(p)}</td><td class="golfer-cell" title="${esc(p.name)}">${pFlag(p)}<span class="nm-full">${esc(p.name)}</span><span class="nm-short">${esc(shortName(p.name))}</span></td><td class="c">${scoreCell(tot(p))}</td><td>${d ? degenTag(d) : '<span class="undrafted">Undrafted</span>'}</td><td class="c faint num">${rn.holes >= 18 ? 'F' : rn.holes}</td></tr>`;
+  }).join('');
+  return `<section class="card"><div class="card-h"><h2>${title}</h2></div>
+    <table class="frl-table"><colgroup><col class="c-pos"><col class="c-golfer"><col class="c-par"><col class="c-degen"><col class="c-thru"></colgroup>
+      <thead><tr><th>Pos</th><th>Golfer</th><th class="c">Score</th><th>Degen</th><th class="c">Thru</th></tr></thead><tbody>${rows}</tbody></table>
+    <div class="note">Top 3 and ties on the total after Round ${n} (${n * 18} holes). Tracking only, no bets.</div></section>`;
 }
 
 // ── Degen leaderboard ──
@@ -1423,7 +1451,7 @@ function renderPickEditor(ds) {
 // Collapsible tables on This Week and Stats: tap the title row to fold a table down to just its title.
 // Remembered on this phone.
 const COLLAPSIBLE = {
-  'Tournament Scoring': 'scoring', 'MMGW Index': 'mmgw', 'First Round Leader': 'frl', 'Degen Leaderboard': 'lb',
+  'Tournament Scoring': 'scoring', 'MMGW Index': 'mmgw', 'First Round Leader': 'frl', 'Second Round Leader': 'r2l', 'Third Round Leader': 'r3l', 'Degen Leaderboard': 'lb',
   'Golfer Draft History': 'st-history', 'Degen Profiles': 'st-profiles', 'Season Records': 'st-records', 'Past Winners': 'st-winners', 'Hole In Ones': 'st-hio',
 };
 // Titles that change with the season ("2027 Season Draft Tracker").
