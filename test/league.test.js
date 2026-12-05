@@ -543,3 +543,34 @@ test('manual correction: Brian Campbell, 2025 Mexico Open, credited to JR', asyn
   assert.deepEqual([r.total, r.by.JR, r.years['2025'], r.wins], [1, 1, 1, 1]);
   assert.deepEqual(r.winsYD['2025'], { JR: 1 });
 });
+
+test('mid-event WD: finished earlier rounds, no tee time, golfers below him are going → WD and last', () => {
+  const hole = (n) => ({ period: n, value: 4 });
+  const rd = (period, holes, val, disp, tee) => ({ period, value: val, displayValue: disp, teeTime: tee, linescores: Array.from({ length: holes }, (_, k) => hole(k + 1)) });
+  const done2 = (r3) => [rd(1, 18, 70, '-2'), rd(2, 18, 70, '-2'), ...(r3 ? [r3] : [])];
+  const c = (id, name, order, lines, extra = {}) => ({ id, sortOrder: order, athlete: { id, displayName: name }, score: { displayValue: '-4' }, linescores: lines, status: extra });
+  const field = (jtLines, teeTimes = true) => [
+    c('1', 'Leader One', 1, done2(teeTimes ? rd(3, 0, null, '-', '2026-12-05T18:00Z') : null)),
+    c('2', 'Second Guy', 2, done2(teeTimes ? rd(3, 0, null, '-', '2026-12-05T17:50Z') : null)),
+    c('3', 'Justin Thomas', 3, jtLines),
+    c('4', 'Early Starter', 4, done2(rd(3, 5, null, '-1'))),
+  ];
+  const ev = (comps) => ({ id: '9', name: 'Hero World Challenge', competitions: [{ status: { period: 3, type: { state: 'in' } }, competitors: comps }] });
+
+  const lb = L.normalizeEspnEvent(ev(field(done2())));
+  const jt = lb.players.find((p) => p.name === 'Justin Thomas');
+  assert.equal(jt.status, 'wd');
+  assert.equal(jt.pos, 'WD');
+  assert.equal(lb.players[lb.players.length - 1].name, 'Justin Thomas');
+  assert.equal(lb.players.find((p) => p.name === 'Leader One').status, 'active');
+
+  // Tee-time feed down: leaders waiting with no tee time must NOT be marked WD.
+  const noTimes = L.normalizeEspnEvent(ev(field(done2(), false)));
+  assert.deepEqual(noTimes.players.filter((p) => p.status === 'wd').map((p) => p.name), []);
+
+  // WD flag carried over from ESPN's leaderboard feed.
+  const comps = field(done2(rd(3, 0, null, '-', '2026-12-05T17:40Z')));
+  const times = L.teeTimesFromLeaderboard([{ athlete: { id: '3', displayName: 'Justin Thomas' }, status: { displayValue: 'WD', type: { name: 'STATUS_WITHDRAWN' } } }]);
+  L.applyTeeTimes(comps, times);
+  assert.equal(L.normalizeEspnEvent(ev(comps)).players.find((p) => p.name === 'Justin Thomas').status, 'wd');
+});

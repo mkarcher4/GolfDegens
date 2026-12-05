@@ -297,6 +297,23 @@ export function normalizeEspnEvent(ev) {
       if (p.status === 'active' && !p.rounds[0].started && !p.rounds[0].teeTime && !p.teeTime && !p.rounds.some((r) => r.started)) p.status = 'wd';
     }
   }
+  // Mid-event WD: in round 2+, a golfer who finished the earlier rounds but hasn't started this one
+  // and has no tee time, while someone ranked below him has started or has a tee time, has withdrawn.
+  // (Missed cuts sit at the very bottom with nobody active below them, so they aren't caught here.)
+  if ((state === 'in' || state === 'post') && period >= 2 && period <= 4) {
+    const cur = period - 1;
+    const busy = (q) => q.rounds[cur].started || !!q.rounds[cur].teeTime || !!q.teeTime;
+    // Only trust a missing tee time when tee times are actually coming through (someone waiting has one),
+    // or when everyone else is already out on the course.
+    const timesKnown = players.some((q) => q.status === 'active' && !q.rounds[cur].started && (q.rounds[cur].teeTime || q.teeTime));
+    players.forEach((p, i) => {
+      if (p.status !== 'active' || busy(p)) return;
+      if (!p.rounds.slice(0, cur).every((r) => r.started)) return;
+      const others = players.filter((q) => q !== p && q.status === 'active');
+      const allOut = others.length && others.every((q) => q.rounds[cur].started);
+      if ((timesKnown || allOut) && players.slice(i + 1).some((q) => q.status === 'active' && busy(q))) p.status = 'wd';
+    });
+  }
   for (const p of players) if (p.status !== 'active' && !p.rounds.some((r) => r.started)) p.toPar = null;
 
   // Fallback cut detection when ESPN gives no status: in round 3+, players ranked below
@@ -932,9 +949,15 @@ export function teeTimesFromLeaderboard(competitors) {
     const st = c.status || {};
     const clock = /^\s*\d{1,2}:\d{2}\s*[AP]M\b/i.test(String(st.displayValue || '')) ? st.displayValue : null;
     const t = st.teeTime || (c.linescores || []).map((l) => l && l.teeTime).filter(Boolean).pop() || clock || null;
-    if (!t) continue;
     const a = c.athlete || {};
     const name = a.displayName || a.fullName || '';
+    // This feed often flags withdrawals the scoreboard feed misses — carry WD/DQ across too.
+    const flag = statusFlag({ status: st, score: c.score });
+    if (flag === 'wd' || flag === 'dq') {
+      if (a.id || c.id) out.set(`out:id:${a.id || c.id}`, flag);
+      if (name) out.set(`out:nm:${nameKey(name)}`, flag);
+    }
+    if (!t || flag === 'wd' || flag === 'dq') continue;
     if (a.id || c.id) out.set(`id:${a.id || c.id}`, t);
     if (name) out.set(`nm:${nameKey(name)}`, t);
   }
@@ -947,6 +970,8 @@ export function applyTeeTimes(competitors, times) {
     const name = a.displayName || a.fullName || '';
     const t = times.get(`id:${a.id || c.id}`) || (name && times.get(`nm:${nameKey(name)}`));
     if (t && !(c.status && c.status.teeTime)) c.status = { ...(c.status || {}), teeTime: t };
+    const out = times.get(`out:id:${a.id || c.id}`) || (name && times.get(`out:nm:${nameKey(name)}`));
+    if (out) c.status = { ...(c.status || {}), gdOut: out.toUpperCase() };
   }
   return competitors;
 }
