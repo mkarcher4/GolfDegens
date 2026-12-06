@@ -457,7 +457,7 @@ function teamTable(td, { compact } = {}) {
       const c = cell(d, i);
       if (c.empty) { cells += `<td class="${c.isNext ? 'pick-next' : 'pick-empty'}">${c.isNext ? 'On the clock' : '—'}</td><td></td>`; continue; }
       const name = esc(c.pk.golfer.name);
-      cells += `<td class="gcell tappable${c.frl ? ' has-frl' : ''}" title="${name}" data-card="${name}">${c.frl ? FRL_CORNER : ''}${pFlag(c.pl)}<span class="golfer ${c.out ? 'cut' : ''} ${c.isCounted ? 'counted' : ''}"><span class="nm-full">${name}</span><span class="nm-short">${esc(shortName(c.pk.golfer.name))}</span></span>${c.out ? `<span class="tag-cut">${c.pl.status.toUpperCase()}</span>` : ''}</td>
+      cells += `<td class="gcell tappable${c.frl ? ' has-frl' : ''}${winKey && !c.pk.dfl && L.nameKey(c.pk.golfer.name) === winKey ? ' win-g' : ''}" title="${name}" data-card="${name}">${c.frl ? FRL_CORNER : ''}${pFlag(c.pl)}<span class="golfer ${c.out ? 'cut' : ''} ${c.isCounted ? 'counted' : ''}"><span class="nm-full">${name}</span><span class="nm-short">${esc(shortName(c.pk.golfer.name))}</span></span>${c.out ? `<span class="tag-cut">${c.pl.status.toUpperCase()}</span>` : ''}</td>
         <td class="c sc tappable${winKey && !c.pk.dfl && L.nameKey(c.pk.golfer.name) === winKey ? ' win-sc' : ''}" data-card="${name}" ${winKey && !c.pk.dfl && L.nameKey(c.pk.golfer.name) === winKey ? 'title="Tournament winner"' : ''}>${scoreHtml(c)}</td>`;
     }
     return `<tr class="${d === S.me ? 'me' : ''}${d === winDegen ? ' winner-row' : ''}">${cells}</tr>`;
@@ -476,7 +476,7 @@ function teamGrid(td) {
     for (let i = 1; i <= totalRounds; i++) {
       const c = cell(d, i);
       if (c.empty) { cells += `<td class="${c.isNext ? 'pick-next' : 'pick-empty'}">${c.isNext ? 'Up' : '—'}</td>`; continue; }
-      cells += `<td class="tappable${c.frl ? ' has-frl' : ''}" title="${esc(c.pk.golfer.name)}" data-card="${esc(c.pk.golfer.name)}">${c.frl ? FRL_CORNER : ''}<div class="g-nm golfer ${c.out ? 'cut' : ''} ${c.isCounted ? 'counted' : ''}">${pFlag(c.pl, 'sm')}${esc(lastName(c.pk.golfer.name))}</div><div class="g-sc${winKey && !c.pk.dfl && L.nameKey(c.pk.golfer.name) === winKey ? ' win-sc' : ''}">${c.out ? `<span class="score num out-score">${c.pl.status.toUpperCase()}</span>` : scoreHtml(c)}</div></td>`;
+      cells += `<td class="tappable${c.frl ? ' has-frl' : ''}${winKey && !c.pk.dfl && L.nameKey(c.pk.golfer.name) === winKey ? ' win-g' : ''}" title="${esc(c.pk.golfer.name)}" data-card="${esc(c.pk.golfer.name)}">${c.frl ? FRL_CORNER : ''}<div class="g-nm golfer ${c.out ? 'cut' : ''} ${c.isCounted ? 'counted' : ''}">${pFlag(c.pl, 'sm')}${esc(lastName(c.pk.golfer.name))}</div><div class="g-sc${winKey && !c.pk.dfl && L.nameKey(c.pk.golfer.name) === winKey ? ' win-sc' : ''}">${c.out ? `<span class="score num out-score">${c.pl.status.toUpperCase()}</span>` : scoreHtml(c)}</div></td>`;
     }
     return `<tr class="${d === S.me ? 'me' : ''}${d === winDegen ? ' winner-row' : ''}">${cells}</tr>`;
   }).join('');
