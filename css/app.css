@@ -679,3 +679,9 @@ tr.cut-line span { font-size: 11px; font-weight: 800; letter-spacing: .4px; text
 .money th, .money td { text-align: center !important; padding-left: 6px !important; padding-right: 6px !important; }
 .money td .tag, .money td .degen { margin: 0 auto; }
 @media (max-width: 420px) { .money th, .money td { padding-left: 3px !important; padding-right: 3px !important; } }
+
+/* Tournament Scoring: the winning Degen's row in gold */
+.team-table tbody tr.winner-row td, .team-table tbody tr.winner-row td.sticky-col,
+.team-grid tbody tr.winner-row td, .team-grid tbody tr.winner-row th.dg { background: #FBEFC4 !important; }
+.team-table tbody tr.winner-row td:first-child, .team-grid tbody tr.winner-row th.dg { box-shadow: inset 4px 0 0 #D4A21A; }
+.win-sc .score { box-shadow: 0 0 0 2px #D4A21A; }
