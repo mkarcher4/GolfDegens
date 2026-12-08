@@ -1,6 +1,7 @@
 import * as L from './league.js';
 import draftHistory, { HISTORY_WINS, HISTORY_EXTRA_PICKS, HISTORY_DRAFTS, SEASON_RECORDS } from './draft-history.js';
 import { COUNTRIES, GOLFER_COUNTRY, HISTORY_DEFAULT_COUNTRY, countryCode, flagUrl } from './golfer-countries.js';
+import { SKILL_AREAS, SKILL_FACTS, skillIndex, findSkill, lsgPlayerUrl } from './skills.js';
 
 // ───────────────────────── State ─────────────────────────
 const S = {
@@ -307,6 +308,7 @@ function renderWeek() {
 
   html += renderTeamsFull(ds, players);
   html += renderScorecard(ds, own);
+  html += renderSkillSheet();
   html += renderWatch(ds);
   return html;
 }
@@ -388,7 +390,7 @@ function renderDraft(ds, players) {
       const by = taken.get(p.key);
       const armed = S.armed === p.key;
       return `<div class="player-row ${by ? 'taken' : ''}">
-        <span class="nm">${pFlag(p)}${esc(p.name)}</span>
+        <span class="nm tappable" data-skill="${esc(p.name)}" data-odds="${p.odds != null ? p.odds : ''}" data-by="${by || ''}">${pFlag(p)}${esc(p.name)} <span class="sk-i" aria-hidden="true">ⓘ</span></span>
         <span class="od">${p.odds != null ? L.fmtOdds(p.odds) : ''}</span>
         ${by ? degenTag(by) : `<button class="btn sm ${armed ? 'green' : 'primary'}" type="button" data-pick="${esc(p.key)}" data-name="${esc(p.name)}" data-id="${esc(p.id || '')}" ${canPick ? '' : 'disabled'}>${armed ? 'Confirm' : 'Draft'}</button>`}
       </div>`;
@@ -546,6 +548,58 @@ function nineTable(r, from, label) {
   </table>`;
 }
 
+// ── Golfer skill card (Losing Strokes Gained ratings, refreshed daily) ──
+const SKILLS = { data: null, index: null, loading: null, error: null };
+function loadSkills() {
+  if (SKILLS.data || SKILLS.loading) return SKILLS.loading;
+  try {
+    const c = JSON.parse(localStorage.getItem('gd.skills') || 'null');
+    if (c && c.players && c.players.length && Date.now() - c.savedAt < 12 * 3600e3) { SKILLS.data = c; SKILLS.index = skillIndex(c.players); return null; }
+  } catch {}
+  SKILLS.loading = api('/api/skills').then((d) => {
+    SKILLS.data = d; SKILLS.index = skillIndex(d.players || []); SKILLS.error = d.players && d.players.length ? null : d.error || 'No skill data yet';
+    try { if (d.players && d.players.length) localStorage.setItem('gd.skills', JSON.stringify({ ...d, savedAt: Date.now() })); } catch {}
+  }).catch((e) => { SKILLS.error = e.message; }).finally(() => { SKILLS.loading = null; render(); });
+  return SKILLS.loading;
+}
+const ordinal = (n) => `${n}${[11, 12, 13].includes(n % 100) ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
+const pctTier = (p) => (p >= 80 ? 'elite' : p >= 55 ? 'good' : p >= 30 ? 'avg' : 'weak');
+function skillCardHtml(name) {
+  if (!SKILLS.data && !SKILLS.error) { loadSkills(); return '<div class="skill-card"><div class="faint">Loading skill ratings…</div></div>'; }
+  const p = findSkill(SKILLS.index, name);
+  if (!p) return `<div class="skill-card"><div class="faint">${SKILLS.error && !SKILLS.data?.players?.length ? 'Skill ratings are unavailable right now.' : 'No skill ratings for this golfer yet (not enough recent PGA TOUR shots).'}</div></div>`;
+  const bars = SKILL_AREAS.map(([k, label]) => {
+    const v = p[k], pc = p.pct && p.pct[k];
+    if (v == null) return `<div class="sk-row"><span class="sk-l">${label}</span><span class="sk-bar"><i style="width:0"></i></span><span class="sk-v faint">–</span></div>`;
+    return `<div class="sk-row"><span class="sk-l">${label}</span><span class="sk-bar"><i class="${pctTier(pc)}" style="width:${Math.max(4, pc)}%"></i></span><span class="sk-v"><b class="num">${v.toFixed(1)}</b> <span class="faint">${ordinal(pc)}</span></span></div>`;
+  }).join('');
+  const facts = SKILL_FACTS.filter(([k]) => p[k] != null).map(([k, label, f]) => `<div><span class="faint">${label}</span> <b class="num">${f(p[k])}</b></div>`).join('');
+  const total = SKILLS.data.ranked || SKILLS.data.count;
+  const updated = SKILLS.data.ts ? new Date(SKILLS.data.ts).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '';
+  return `<div class="skill-card">
+    <div class="sk-head"><div><span class="sk-big num">${p.lsg != null ? p.lsg.toFixed(1) : '–'}</span><span class="sk-unit">LSG+</span></div>
+      ${p.lsgRank ? `<div class="sk-rank"><b>#${p.lsgRank}</b> <span class="faint">of ${total}</span></div>` : ''}</div>
+    <div class="sk-bars">${bars}</div>
+    ${facts ? `<div class="sk-facts">${facts}</div>` : ''}
+    <div class="sk-foot">100 = Tour average · percentiles vs. ${total} ranked golfers · last 300 shots${updated ? ` · ${updated}` : ''}<br>Data: <a href="${esc(lsgPlayerUrl(p))}" target="_blank" rel="noopener">Losing Strokes Gained</a></div>
+  </div>`;
+}
+// Draft board: tap a golfer for his skill card.
+function renderSkillSheet() {
+  const k = S.skillSheet;
+  if (!k) return '';
+  return `<div class="sheet-backdrop" data-close-skill></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(k.name)} skills">
+    <div class="sheet-grab" data-close-skill></div>
+    <div class="sheet-head">
+      <div class="sheet-title"><div class="sheet-name">${pFlag(k.pl, 'lg')}${esc(k.name)}</div>
+        <div class="sheet-sub">${k.pl && k.pl.country ? `<span class="muted">${esc(k.pl.country)}</span>` : ''}${k.odds != null ? ` <span class="muted">${esc(L.fmtOdds(k.odds))}</span>` : ''}${k.by ? ` ${degenTag(k.by)}` : ''}</div></div>
+      <button class="btn sm" type="button" data-close-skill>Close</button>
+    </div>
+    <div class="sheet-body">${skillCardHtml(k.name)}</div>
+  </div>`;
+}
+
 function renderScorecard(ds, own) {
   const c = S.card;
   if (!c || c.week !== ds.t.week) return '';
@@ -582,7 +636,8 @@ function renderScorecard(ds, own) {
         <div class="sheet-sub">${pl && pl.country ? `<span class="muted">${esc(pl.country)}</span>` : ''}${owner ? degenTag(owner) : '<span class="undrafted">Undrafted</span>'}${pl && pl.pos && pl.pos !== '–' ? ` <span class="muted">${esc(pl.pos)}</span>` : ''}${pl && pl.toPar != null ? ` ${scoreCell(pl.toPar)}` : ''}</div></div>
       <button class="btn sm" type="button" data-close-card>Close</button>
     </div>
-    <div class="sheet-body">${body}</div>
+    <div class="sheet-body">${body}
+      <details class="sk-details" ${S.skillsOpen ? 'open' : ''}><summary>Skill ratings</summary>${skillCardHtml(c.name)}</details></div>
   </div>`;
 }
 
@@ -1508,7 +1563,7 @@ function render() {
     .filter((el) => el.type !== 'file' && (el.type === 'checkbox' ? el.checked !== el.defaultChecked : el.tagName === 'SELECT' ? [...el.options].some((o) => o.selected !== o.defaultSelected) : el.value !== el.defaultValue))
     .map((el) => [el.id, el.type === 'checkbox' ? el.checked : el.value]);
   S.skipDirty = false;
-  document.documentElement.classList.toggle('overlay-open', !!(S.teamsExpanded || S.card || S.watch) && S.route.tab === 'week');
+  document.documentElement.classList.toggle('overlay-open', !!(S.teamsExpanded || S.card || S.watch || S.skillSheet) && S.route.tab === 'week');
   view.innerHTML = S.route.tab === 'money' ? renderMoney() : S.route.tab === 'schedule' ? renderSchedule() : S.route.tab === 'stats' ? renderStats() : S.route.tab === 'admin' ? renderAdmin() : renderWeek();
   if (S.route.tab === 'week' || S.route.tab === 'stats') decorateCollapsibles(view);
   for (const [id, v] of dirty) {
@@ -1523,10 +1578,22 @@ function render() {
   schedulePoll();
 }
 
+// Remember whether the scorecard's Skill ratings section is open across refreshes.
+document.addEventListener('toggle', (e) => { if (e.target.classList && e.target.classList.contains('sk-details')) S.skillsOpen = e.target.open; }, true);
+
 document.addEventListener('click', async (e) => {
   const tap = e.target.closest('[data-card]');
   if (tap && !e.target.closest('button')) { openScorecard(tap.dataset.card, tap.dataset.round ? Number(tap.dataset.round) : null); return; }
   if (e.target.closest('[data-close-card]')) { S.card = null; return render(); }
+  if (e.target.closest('[data-close-skill]')) { S.skillSheet = null; return render(); }
+  const skT = e.target.closest('[data-skill]');
+  if (skT) {
+    const name = skT.dataset.skill;
+    const pl = L.findPlayer(((lbFor(S.route.week) || {}).players) || [], { name });
+    S.skillSheet = { name, pl, odds: skT.dataset.odds !== '' ? Number(skT.dataset.odds) : null, by: skT.dataset.by || null };
+    loadSkills();
+    return render();
+  }
   if (e.target.closest('#howToWatch')) { S.watch = true; return render(); }
   const appBtn = e.target.closest('[data-app]');
   if (appBtn) { openApp(appBtn.dataset.app); return; }

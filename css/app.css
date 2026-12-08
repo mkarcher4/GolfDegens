@@ -685,3 +685,26 @@ tr.cut-line span { font-size: 11px; font-weight: 800; letter-spacing: .4px; text
 .team-table tbody tr.winner-row td.sticky-col, .team-table tbody td.win-g, .team-table tbody td.win-sc,
 .team-grid tbody tr.winner-row th.dg, .team-grid tbody td.win-g { background: #FBEFC4 !important; }
 .win-sc .score { box-shadow: 0 0 0 2px #D4A21A; }
+
+/* Golfer skill card */
+.skill-card { padding: 4px 2px 2px; }
+.sk-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+.sk-big { font-size: 30px; font-weight: 800; color: var(--navy); line-height: 1; }
+.sk-unit { font-size: 12px; font-weight: 800; color: var(--ink-2); margin-left: 6px; letter-spacing: .4px; }
+.sk-rank { font-size: 14px; }
+.sk-bars { display: grid; gap: 8px; }
+.sk-row { display: grid; grid-template-columns: 116px 1fr 74px; align-items: center; gap: 8px; font-size: 13.5px; }
+.sk-l { font-weight: 600; }
+.sk-bar { height: 10px; border-radius: 6px; background: #E8ECF2; overflow: hidden; }
+.sk-bar i { display: block; height: 100%; border-radius: 6px; }
+.sk-bar i.elite { background: #1E8E4E; } .sk-bar i.good { background: #6DBB8A; }
+.sk-bar i.avg { background: #E3B341; } .sk-bar i.weak { background: #D9634C; }
+.sk-v { text-align: right; white-space: nowrap; font-size: 13px; }
+.sk-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin-top: 10px; font-size: 12.5px; }
+.sk-foot { margin-top: 10px; font-size: 11.5px; color: var(--ink-3); line-height: 1.45; }
+.sk-foot a { color: var(--blue, #0B4F9C); font-weight: 700; }
+.sk-details { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
+.sk-details > summary { cursor: pointer; font-weight: 800; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--navy); padding: 4px 0; }
+.player-row .nm.tappable { cursor: pointer; }
+.sk-i { font-size: 12px; color: var(--ink-3); margin-left: 2px; }
+@media (max-width: 380px) { .sk-row { grid-template-columns: 100px 1fr 68px; font-size: 12.5px; } }
