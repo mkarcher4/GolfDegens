@@ -2,6 +2,7 @@ import * as L from './league.js';
 import draftHistory, { HISTORY_WINS, HISTORY_EXTRA_PICKS, HISTORY_DRAFTS, SEASON_RECORDS } from './draft-history.js';
 import { COUNTRIES, GOLFER_COUNTRY, HISTORY_DEFAULT_COUNTRY, countryCode, flagUrl } from './golfer-countries.js';
 import { SKILL_AREAS, SKILL_FACTS, skillIndex, findSkill, lsgPlayerUrl } from './skills.js';
+import * as T from './tgl.js';
 
 // ───────────────────────── State ─────────────────────────
 const S = {
@@ -105,6 +106,7 @@ async function loadAll() {
   S.config = d.config;
   S.tournaments = L.parseSchedule(d.schedule.rows, d.schedule.year);
   S.weeks = d.weeks || {};
+  S.tgl = T.tglState(d.tgl);
   S.ver = d.ver;
   S.storage = d.storage;
   S._season = null;
@@ -189,6 +191,7 @@ const TABS = [
   { id: 'week', label: 'This Week', icon: '<path d="M6 21V3l11 4-11 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><ellipse cx="12" cy="21" rx="7" ry="1.6" fill="currentColor" opacity=".35"/>' },
   { id: 'money', label: 'Money', icon: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 9.2c-.6-1-1.7-1.5-3-1.5-1.8 0-3 .9-3 2.2 0 3 6 1.6 6 4.4 0 1.3-1.3 2.2-3.1 2.2-1.4 0-2.6-.6-3.1-1.6M12 6v12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' },
   { id: 'schedule', label: 'Schedule', icon: '<rect x="3.5" y="5" width="17" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' },
+  { id: 'tgl', label: 'TGL', icon: '<rect x="3" y="4" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10" r="2.2" fill="currentColor"/><path d="M8 20h8M12 16v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' },
   { id: 'stats', label: 'Stats', icon: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' },
   { id: 'admin', label: 'Commish', icon: '<circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' },
 ];
@@ -1324,6 +1327,98 @@ function degenProfilesCard(st) {
   </section>`;
 }
 
+// ───────────────────────── TGL mode ─────────────────────────
+const tglTeam = (id, cls = '') => { const t = T.teamById(id); return t ? `<span class="tgl-team ${cls}" data-team="${id}">${esc(t.short)}</span>` : ''; };
+const fmtTglDate = (m) => (m.tbc ? m.tbc : m.date ? new Date(`${m.date}T12:00:00`).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) : 'TBD');
+function renderTgl() {
+  const s = S.tgl || T.tglState();
+  const own = T.tglOwners(s);
+  const clock = T.tglClock(s);
+  const admin = !!S.adminPin;
+  const degens = S.config.degens;
+  let html = '';
+
+  // Draft (until every Degen has a team)
+  if (!s.order.length || clock) {
+    const mine = clock && clock.degen === S.me;
+    const canPick = clock && (mine || admin);
+    html += `<section class="card" id="tglDraft"><div class="card-h"><h2>TGL Draft</h2><span class="right faint num">${clock ? `Pick ${clock.pick} of ${clock.of}` : ''}</span></div>`;
+    if (!s.order.length) {
+      html += `<div class="empty">The Commish hasn’t set the TGL draft order yet.${admin ? '' : '<br><span class="faint">Once it’s set, each Degen picks one team. The 7th team goes undrafted.</span>'}</div>`;
+    } else {
+      html += `<div class="draft-banner ${mine ? 'mine' : ''}"><div class="clock">${esc(clock.degen)}</div><div class="meta">${mine ? '<b>You’re on the clock.</b> Pick your TGL team.' : 'On the clock'}</div></div>
+        ${pushRowHtml()}
+        <div class="order-strip">${s.order.map((d, i) => `<span class="slot ${i === s.picks.length ? 'now' : ''} ${d === S.me ? 'me' : ''}">${i === s.picks.length ? '▶ ' : ''}${esc(d)}${own.size && s.picks[i] ? ` <span class="faint" style="font-weight:500">${esc(T.teamById(s.picks[i].team).short)}</span>` : ''}</span>`).join('')}</div>
+        <div class="tgl-teams">${T.TGL_TEAMS.map((t) => {
+          const by = own.get(t.id);
+          const armed = S.tglArmed === t.id;
+          return `<div class="tgl-pick ${by ? 'taken' : ''}"><div><b>${esc(t.name)}</b><div class="faint tgl-roster">${t.roster.map(esc).join(' · ')}</div></div>
+            ${by ? degenTag(by) : `<button class="btn sm ${armed ? 'green' : 'primary'}" type="button" data-tglpick="${t.id}" ${canPick ? '' : 'disabled'}>${armed ? 'Confirm' : 'Draft'}</button>`}</div>`;
+        }).join('')}</div>`;
+    }
+    if (admin) html += tglAdminDraftHtml(s, degens);
+    html += `<div class="note">One round. The team left over goes undrafted: its matches still count in the standings, with no bet.</div></section>`;
+  } else {
+    // Teams (after the draft)
+    html += `<section class="card"><div class="card-h"><h2>TGL Teams</h2></div><div class="tgl-teams">${T.TGL_TEAMS.map((t) => `<div class="tgl-pick ${own.get(t.id) ? '' : 'undrafted-team'}"><div><b>${esc(t.name)}</b><div class="faint tgl-roster">${t.roster.map(esc).join(' · ')}</div></div>${own.get(t.id) ? degenTag(own.get(t.id)) : '<span class="undrafted">Undrafted</span>'}</div>`).join('')}</div>
+      ${admin ? tglAdminDraftHtml(s, degens) : ''}</section>`;
+  }
+
+  // Standings
+  const st = T.tglStandings(s, S.config);
+  const anyPo = st.rows.some((r) => r.pw || r.pl);
+  html += `<section class="card"><div class="card-h"><h2>TGL Standings</h2></div>
+    ${st.champion ? `<div class="tgl-champ">🏆 SoFi Cup: <b>${esc(T.teamById(st.champion).name)}</b> ${st.champDegen ? `${degenTag(st.champDegen)} <span class="faint">+${money(st.champStake * (degens.length - 1))}</span>` : '<span class="faint">(undrafted, no payout)</span>'}</div>` : ''}
+    <table class="tgl-table"><colgroup><col style="width:15%"><col style="width:25%"><col style="width:9%"><col style="width:9%"><col style="width:11%"><col style="width:15%"><col style="width:16%"></colgroup>
+      <thead><tr><th>Degen</th><th>Team</th><th>W</th><th>L</th><th>Pts</th><th>Bets</th><th>Net</th></tr></thead>
+      <tbody>${st.rows.map((r) => `<tr class="${r.degen === S.me ? 'me' : ''} ${r.degen ? '' : 'undrafted-row'} ${st.champion === r.team ? 'champ-row' : ''}">
+        <td>${r.degen ? degenTag(r.degen) : '<span class="undrafted">—</span>'}</td><td>${esc(T.teamById(r.team).short)}${anyPo && (r.pw || r.pl) ? ` <span class="faint num">(${r.pw}-${r.pl})</span>` : ''}</td>
+        <td class="num">${r.w}</td><td class="num">${r.l}</td><td class="num"><b>${r.pts}</b></td>
+        <td class="num">${r.degen ? money(r.matchNet) : '–'}</td><td class="num"><b>${r.degen ? money(r.net) : '–'}</b></td></tr>`).join('')}</tbody></table>
+    <div class="note">3 points per regular-season win${anyPo ? '; playoff record in brackets' : ''}. Bets: ${money(s.stake)} from the loser to the winner in every match between two Degens’ teams (playoffs too). Net adds the SoFi Cup payout: the champion’s Degen collects the Tier 1 stake (${money(st.champStake)}) from each other Degen. TGL money is separate from the season money.</div>
+  </section>`;
+
+  // Schedule
+  const ms = T.tglMatches(s);
+  const matchRow = (m) => {
+    const side = (id, d) => {
+      const won = m.winner === id, lost = m.winner && m.winner !== id;
+      const inner = `${esc(T.teamById(id).short)}${d ? ` ${degenTag(d)}` : ''}`;
+      return admin ? `<button type="button" class="tgl-side ${won ? 'won' : ''} ${lost ? 'lost' : ''}" data-tglwin="${m.id}" data-team="${id}" title="Tap to set the winner">${inner}</button>`
+        : `<span class="tgl-side ${won ? 'won' : ''} ${lost ? 'lost' : ''}">${inner}</span>`;
+    };
+    const betTxt = m.bet ? (m.winner ? `<span class="tgl-bet done">${esc(m.winner === m.a ? m.da : m.db)} +${money(m.stake)}</span>` : `<span class="tgl-bet">${money(m.stake)} bet</span>`) : '';
+    return `<div class="tgl-match ${m.winner ? 'final' : ''}">
+      <div class="tgl-m1"><span>${m.playoff ? `<b>${esc(m.stage)}</b>` : `#${m.n}`} · ${esc(fmtTglDate(m))}${m.time ? ` · ${esc(m.time)}` : ''}${m.tv ? ` · ${esc(m.tv)}` : ''}</span>${betTxt}${admin && m.playoff ? ` <button type="button" class="linkish" data-tglrmpo="${m.id}">Remove</button>` : ''}</div>
+      <div class="tgl-m2">${side(m.a, m.da)}<span class="vs">vs</span>${side(m.b, m.db)}</div></div>`;
+  };
+  const reg = ms.filter((m) => !m.playoff), po = ms.filter((m) => m.playoff);
+  html += `<section class="card"><div class="card-h"><h2>TGL Schedule</h2><span class="right faint" style="font-size:12px">${reg.filter((m) => m.winner).length}/${reg.length} played</span></div>
+    <div class="tgl-matches">${reg.map(matchRow).join('')}</div>
+    ${admin ? '<div class="note">Commish: tap the winning team to record a result; tap it again to clear.</div>' : ''}</section>`;
+
+  html += `<section class="card"><div class="card-h"><h2>TGL Playoffs</h2></div>
+    ${po.length ? `<div class="tgl-matches">${po.map(matchRow).join('')}</div>` : '<div class="empty">Play-in, Semifinals and the best-of-3 Finals (Mar. 22–23) show up here once they’re set.</div>'}
+    ${admin ? tglAdminPlayoffHtml(s) : ''}</section>`;
+  return html;
+}
+function tglAdminDraftHtml(s, degens) {
+  const order = s.order.length ? s.order : degens;
+  return `<div class="card-b form tgl-admin"><div class="help"><b>Commish:</b> draft order${s.picks.length ? ' (reset the draft to change it)' : ''}.</div>
+    <div class="row">${order.map((d, i) => `<select class="tglOrd" data-i="${i}" ${s.picks.length ? 'disabled' : ''}>${degens.map((x) => `<option ${x === d ? 'selected' : ''}>${x}</option>`).join('')}</select>`).join('')}</div>
+    <div class="row"><button class="btn sm primary" type="button" id="tglSaveOrder" ${s.picks.length ? 'disabled' : ''}>Save order</button>
+      <button class="btn sm" type="button" id="tglUndo" ${s.picks.length ? '' : 'disabled'}>Undo last pick</button>
+      <button class="btn sm" type="button" id="tglReset" ${s.picks.length ? '' : 'disabled'}>Reset draft</button>
+      <label class="tgl-stake">Bet $<input id="tglStake" type="number" min="0" max="100" value="${s.stake}"></label></div></div>`;
+}
+function tglAdminPlayoffHtml(s) {
+  const teamOpts = (sel) => T.TGL_TEAMS.map((t) => `<option value="${t.id}" ${t.id === sel ? 'selected' : ''}>${esc(t.short)}</option>`).join('');
+  return `<div class="card-b form tgl-admin"><div class="help"><b>Commish:</b> add a playoff match.</div>
+    <div class="row"><select id="tglPoStage">${T.PLAYOFF_STAGES.map((x) => `<option>${x}</option>`).join('')}</select><input id="tglPoDate" type="date"><input id="tglPoTime" placeholder="7:00 PM" style="width:90px"><input id="tglPoTv" placeholder="ESPN" style="width:70px"></div>
+    <div class="row"><select id="tglPoA">${teamOpts('')}</select><span class="faint">vs</span><select id="tglPoB">${teamOpts(T.TGL_TEAMS[1].id)}</select><button class="btn sm primary" type="button" id="tglPoAdd">Add</button></div>
+    <div class="row"><label for="tglChamp" style="font-weight:700">SoFi Cup champion</label><select id="tglChamp"><option value="">— not decided —</option>${teamOpts(s.champion)}</select></div></div>`;
+}
+
 function renderStats() {
   const st = draftStats();
   const degens = S.config.degens;
@@ -1570,7 +1665,7 @@ function renderPickEditor(ds) {
 // Remembered on this phone.
 const COLLAPSIBLE = {
   'Tournament Scoring': 'scoring', 'MMGW Index': 'mmgw', 'First Round Leader': 'frl', 'Second Round Leader': 'r2l', 'Third Round Leader': 'r3l', 'Degen Leaderboard': 'lb',
-  'Golfer Draft History': 'st-history', 'Degen Profiles': 'st-profiles', 'Season Records': 'st-records', 'Past Winners': 'st-winners', 'Hole In Ones': 'st-hio',
+  'Golfer Draft History': 'st-history', 'Degen Profiles': 'st-profiles', 'Season Records': 'st-records', 'Past Winners': 'st-winners', 'Hole In Ones': 'st-hio', 'TGL Standings': 'tgl-standings', 'TGL Schedule': 'tgl-schedule', 'TGL Playoffs': 'tgl-playoffs', 'TGL Teams': 'tgl-teams',
 };
 // Titles that change with the season ("2027 Season Draft Tracker").
 const collapseKeyFor = (title) => COLLAPSIBLE[title] || (/Season Draft Tracker$/.test(title) ? 'st-tracker' : null);
@@ -1624,8 +1719,8 @@ function render() {
     .map((el) => [el.id, el.type === 'checkbox' ? el.checked : el.value]);
   S.skipDirty = false;
   document.documentElement.classList.toggle('overlay-open', !!(S.teamsExpanded || S.card || S.watch || S.skillSheet) && S.route.tab === 'week');
-  view.innerHTML = S.route.tab === 'money' ? renderMoney() : S.route.tab === 'schedule' ? renderSchedule() : S.route.tab === 'stats' ? renderStats() : S.route.tab === 'admin' ? renderAdmin() : renderWeek();
-  if (S.route.tab === 'week' || S.route.tab === 'stats') decorateCollapsibles(view);
+  view.innerHTML = S.route.tab === 'money' ? renderMoney() : S.route.tab === 'schedule' ? renderSchedule() : S.route.tab === 'stats' ? renderStats() : S.route.tab === 'tgl' ? renderTgl() : S.route.tab === 'admin' ? renderAdmin() : renderWeek();
+  if (S.route.tab === 'week' || S.route.tab === 'stats' || S.route.tab === 'tgl') decorateCollapsibles(view);
   for (const [id, v] of dirty) {
     const el = document.getElementById(id);
     if (!el || ['draftSearch', 'lbSearch', 'statsSearch', 'pwSearch'].includes(id)) continue;
@@ -1686,6 +1781,30 @@ document.addEventListener('click', async (e) => {
   };
   if (el.dataset.sdeg) { S.statsDegens = toggle(S.statsDegens, el.dataset.sdeg); S.statsAll = false; keepSort(); return render(); }
   if (el.dataset.syear) { S.statsYears = toggle(S.statsYears, el.dataset.syear); S.statsAll = false; keepSort(); return render(); }
+  if (el.dataset.tglpick) {
+    const team = el.dataset.tglpick;
+    if (S.tglArmed !== team) { S.tglArmed = team; return render(); }
+    S.tglArmed = null;
+    const clock = T.tglClock(S.tgl);
+    try {
+      const d = await api('/api/tgl', { action: 'pick', degen: clock && clock.degen, team, by: S.me, pin: S.pin, adminPin: S.adminPin || undefined });
+      S.tgl = T.tglState(d.tgl); toast(`${clock.degen} drafted ${T.teamById(team).short}`);
+    } catch (err) {
+      if (err.data && err.data.tgl) S.tgl = T.tglState(err.data.tgl);
+      toast(err.message, true);
+      if (err.status === 401) { const p = prompt('League PIN'); if (p) { S.pin = p; localStorage.setItem('gd.pin', p); } }
+    }
+    return render();
+  }
+  if (el.dataset.tglwin || el.dataset.tglrmpo || ['tglSaveOrder', 'tglUndo', 'tglReset', 'tglPoAdd'].includes(el.id)) {
+    const call = (body) => api('/api/tgl', { adminPin: S.adminPin, ...body }).then((d) => { S.tgl = T.tglState(d.tgl); if (d.msg) toast(d.msg); render(); }).catch((err) => toast(err.message, true));
+    if (el.dataset.tglwin) { const m = T.tglMatches(S.tgl).find((x) => x.id === el.dataset.tglwin); return call({ action: 'setResult', id: m.id, winner: m.winner === el.dataset.team ? null : el.dataset.team }); }
+    if (el.dataset.tglrmpo) return confirm('Remove this playoff match?') && call({ action: 'removePlayoff', id: el.dataset.tglrmpo });
+    if (el.id === 'tglSaveOrder') return call({ action: 'setOrder', order: [...document.querySelectorAll('.tglOrd')].map((x) => x.value) });
+    if (el.id === 'tglUndo') return call({ action: 'undoPick' });
+    if (el.id === 'tglReset') return confirm('Reset the whole TGL draft?') && call({ action: 'resetDraft' });
+    if (el.id === 'tglPoAdd') return call({ action: 'addPlayoff', stage: $('#tglPoStage').value, date: $('#tglPoDate').value, time: $('#tglPoTime').value, tv: $('#tglPoTv').value, a: $('#tglPoA').value, b: $('#tglPoB').value });
+  }
   if (el.dataset.pfdeg) { S.pfDegens = toggle(S.pfDegens, el.dataset.pfdeg); return render(); }
   if (el.dataset.pwdeg) { S.pwDegens = toggle(S.pwDegens, el.dataset.pwdeg); return render(); }
   if (el.dataset.pwyear) { S.pwYears = toggle(S.pwYears, el.dataset.pwyear); return render(); }
@@ -1867,6 +1986,11 @@ document.addEventListener('input', (e) => {
   }
 });
 document.addEventListener('change', async (e) => {
+  if (e.target.id === 'tglStake' || e.target.id === 'tglChamp') {
+    const body = e.target.id === 'tglStake' ? { action: 'setStake', stake: Number(e.target.value) } : { action: 'setChampion', team: e.target.value || null };
+    api('/api/tgl', { adminPin: S.adminPin, ...body }).then((d) => { S.tgl = T.tglState(d.tgl); if (d.msg) toast(d.msg); render(); }).catch((err) => toast(err.message, true));
+    return;
+  }
   const el = e.target;
   if (el.id === 'weekSelect') return go(`#/week/${el.value}`);
   if (el.id === 'showTaken') { S.showTaken = el.checked; return render(); }

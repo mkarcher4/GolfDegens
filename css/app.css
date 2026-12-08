@@ -720,3 +720,33 @@ tr.cut-line span { font-size: 11px; font-weight: 800; letter-spacing: .4px; text
 .dna-v { text-align: right; font-weight: 700; } .dna-v.up { color: #1E8E4E; } .dna-v.down { color: #C0503B; }
 .dna-facts { display: grid; grid-template-columns: 1fr; gap: 2px; margin-top: 8px; font-size: 12.5px; }
 .dna-note { font-size: 11px; margin: 4px 0 6px; }
+
+/* TGL mode */
+.tgl-teams { display: grid; gap: 0; }
+.tgl-pick { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--line); }
+.tgl-pick.taken, .tgl-pick.undrafted-team { opacity: .75; }
+.tgl-roster { font-size: 12px; margin-top: 2px; line-height: 1.35; }
+.tgl-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.tgl-table th, .tgl-table td { text-align: center; padding: 8px 3px; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tgl-table th { font-size: 12px; }
+.tgl-table td { border-top: 1px solid var(--line); }
+.tgl-table td:nth-child(2) { text-align: left; }
+.tgl-table th:nth-child(2) { text-align: left; }
+.tgl-table tr.undrafted-row td { color: var(--ink-3); }
+.tgl-table tr.champ-row td { background: #FBEFC4; }
+.tgl-champ { padding: 10px 14px; font-size: 14px; border-bottom: 1px solid var(--line); }
+.tgl-matches { display: grid; }
+.tgl-match { padding: 9px 14px; border-top: 1px solid var(--line); }
+.tgl-m1 { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-2); }
+.tgl-m2 { display: flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+.tgl-m2 .vs { color: var(--ink-3); font-size: 12px; }
+.tgl-side { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 14px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: inherit; font-family: inherit; }
+.tgl-side.won { background: #FBEFC4; border-color: #D4A21A; }
+.tgl-side.lost { opacity: .55; font-weight: 600; }
+button.tgl-side { cursor: pointer; }
+.tgl-bet { font-weight: 700; color: var(--navy); background: #E8EEF7; border-radius: 6px; padding: 1px 6px; font-size: 11.5px; white-space: nowrap; }
+.tgl-bet.done { background: #DFF1E6; color: #1E6B3C; }
+.tgl-admin .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.tgl-admin select, .tgl-admin input { height: 34px; }
+.tgl-stake input { width: 60px; margin-left: 4px; }
+.linkish { background: none; border: 0; color: #C0503B; font-size: 12px; cursor: pointer; padding: 0; font-family: inherit; }

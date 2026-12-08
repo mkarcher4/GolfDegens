@@ -1,0 +1,86 @@
+// POST /api/tgl — TGL mode.
+//   { action: 'pick', degen, team, by, pin, adminPin }      draft a team (on the clock, or the Commish)
+//   Commish only (adminPin): setOrder {order}, undoPick, resetDraft, setResult {id, winner|null},
+//   setChampion {team|null}, addPlayoff {stage, date, time, tv, a, b}, removePlayoff {id},
+//   setStake {stake}, setDate {id, date}
+import * as store from '../server/store.js';
+import * as T from '../js/tgl.js';
+import { loadConfig, bump, send, body, pinOk, isAdmin, wrap } from '../server/common.js';
+import { notifyDegen } from '../server/webpush.js';
+
+export const TGL_KEY = 'gd:tgl';
+const teamOk = (id) => !!T.teamById(id);
+
+export default wrap(async (req, res) => {
+  if (req.method !== 'POST') return send(res, 405, { error: 'POST only' });
+  const b = await body(req);
+  const admin = !!(b.adminPin && isAdmin(b.adminPin));
+  const config = await loadConfig();
+  const s = T.tglState(await store.get(TGL_KEY));
+  const save = async (msg) => { await store.set(TGL_KEY, s); await bump(); send(res, 200, { ok: true, tgl: s, msg }); };
+
+  if (b.action === 'pick') {
+    if (!admin && !pinOk(b.pin, 'LEAGUE_PIN')) return send(res, 401, { error: 'Wrong league PIN' });
+    const clock = T.tglClock(s);
+    if (!s.order.length) return send(res, 409, { error: 'The Commish hasn’t set the TGL draft order yet' });
+    if (!clock) return send(res, 409, { error: 'The TGL draft is complete', tgl: s });
+    if (clock.degen !== b.degen) return send(res, 409, { error: `It’s ${clock.degen}’s pick`, tgl: s });
+    if (!admin && b.by !== clock.degen) return send(res, 403, { error: `Only ${clock.degen} (or the Commish) can make this pick` });
+    if (!teamOk(b.team)) return send(res, 400, { error: 'Unknown team' });
+    if (s.picks.some((p) => p.team === b.team)) return send(res, 409, { error: `${T.teamById(b.team).name} is already taken`, tgl: s });
+    s.picks.push({ degen: clock.degen, team: b.team, at: Date.now() });
+    const next = T.tglClock(s);
+    if (next) {
+      try {
+        await notifyDegen(next.degen, { title: 'You’re on the clock', body: `TGL draft: pick ${next.pick} of ${next.of}. ${clock.degen} took ${T.teamById(b.team).short}.`, url: '/#/tgl', tag: 'gd-tgl-clock' });
+      } catch (e) { console.warn('push failed', e.message); }
+    }
+    return save();
+  }
+
+  if (!admin) return send(res, 401, { error: 'Commissioner PIN required' });
+  switch (b.action) {
+    case 'setOrder': {
+      const order = (b.order || []).filter((d) => config.degens.includes(d));
+      if (new Set(order).size !== order.length || order.length !== config.degens.length) return send(res, 400, { error: 'Order must list each Degen once' });
+      if (s.picks.length) return send(res, 409, { error: 'Reset the TGL draft before changing the order' });
+      s.order = order;
+      return save('TGL draft order saved');
+    }
+    case 'undoPick': s.picks.pop(); return save('Last TGL pick undone');
+    case 'resetDraft': s.picks = []; return save('TGL draft reset');
+    case 'setResult': {
+      const m = T.tglMatches(s).find((x) => x.id === b.id);
+      if (!m) return send(res, 404, { error: 'Unknown match' });
+      if (b.winner && b.winner !== m.a && b.winner !== m.b) return send(res, 400, { error: 'Winner must be one of the two teams' });
+      if (b.winner) s.results[b.id] = b.winner; else delete s.results[b.id];
+      return save();
+    }
+    case 'setChampion':
+      if (b.team && !teamOk(b.team)) return send(res, 400, { error: 'Unknown team' });
+      s.champion = b.team || null;
+      return save(b.team ? `${T.teamById(b.team).short} set as SoFi Cup champion` : 'Champion cleared');
+    case 'addPlayoff': {
+      if (!teamOk(b.a) || !teamOk(b.b) || b.a === b.b) return send(res, 400, { error: 'Pick two different teams' });
+      const id = `p${Date.now().toString(36)}`;
+      s.playoffs.push({ id, stage: T.PLAYOFF_STAGES.includes(b.stage) ? b.stage : 'Playoff', date: String(b.date || ''), time: String(b.time || ''), tv: String(b.tv || ''), a: b.a, b: b.b });
+      return save('Playoff match added');
+    }
+    case 'removePlayoff':
+      s.playoffs = s.playoffs.filter((m) => m.id !== b.id);
+      delete s.results[b.id];
+      return save('Playoff match removed');
+    case 'setStake': {
+      const v = Number(b.stake);
+      if (!(v >= 0 && v <= 100)) return send(res, 400, { error: 'Stake must be $0–$100' });
+      s.stake = v;
+      return save(`Match bet set to $${v}`);
+    }
+    case 'setDate':
+      if (!T.TGL_SCHEDULE.some((m) => m.id === b.id)) return send(res, 404, { error: 'Unknown match' });
+      if (b.date) s.dates[b.id] = String(b.date); else delete s.dates[b.id];
+      return save('Match date updated');
+    default:
+      return send(res, 400, { error: 'Unknown action' });
+  }
+});
