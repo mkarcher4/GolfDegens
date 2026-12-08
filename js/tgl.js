@@ -35,8 +35,8 @@ export const TGL_SCHEDULE = [
 ];
 export const PLAYOFF_STAGES = ['Play-in', 'Semifinal', 'Finals G1', 'Finals G2', 'Finals G3'];
 
-export const DEFAULT_TGL = { season: TGL_SEASON, order: [], picks: [], results: {}, playoffs: [], champion: null, stake: 5, dates: {} };
-export const tglState = (s) => ({ ...DEFAULT_TGL, ...(s || {}), results: { ...((s && s.results) || {}) }, dates: { ...((s && s.dates) || {}) } });
+export const DEFAULT_TGL = { season: TGL_SEASON, order: [], picks: [], results: {}, manual: {}, playoffs: [], champion: null, championManual: false, stake: 5, dates: {}, syncedAt: 0, syncNote: '' };
+export const tglState = (s) => ({ ...DEFAULT_TGL, ...(s || {}), results: { ...((s && s.results) || {}) }, manual: { ...((s && s.manual) || {}) }, dates: { ...((s && s.dates) || {}) }, playoffs: [...((s && s.playoffs) || [])] });
 
 // Whose pick it is (one round, in the Commish's order), or null when every Degen has a team.
 export function tglClock(state) {

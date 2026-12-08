@@ -44,3 +44,32 @@ test('playoff matches count for money, not regular-season points', () => {
   const ny = st.rows.find((x) => x.team === 'NY');
   assert.deepEqual([ny.pts, ny.pw, ny.matchNet], [0, 1, 5]);
 });
+
+test('ESPN sync: reads matches, fills results, adds playoffs, crowns champion, never overrides the Commish', async () => {
+  const E = await import('../server/tgl-espn.js');
+  const ev = (id, date, a, sa, b, sb, opts = {}) => ({ id, date: `${date}T18:00Z`, name: opts.name || `${a} vs. ${b}`, status: { type: { state: opts.live ? 'in' : 'post', completed: !opts.live } },
+    competitions: [{ competitors: [{ team: { displayName: a }, score: String(sa), winner: opts.flag === 'a' }, { team: { displayName: b }, score: String(sb), winner: opts.flag === 'b' }] }] });
+  assert.equal(E.teamFromName('Motor City Golf Club'), 'MOT');
+  assert.equal(E.teamFromName('Los Angeles Golf Club'), 'LA');
+  const events = [
+    ev('1', '2026-12-27', 'Boston Common Golf', 7, 'Motor City Golf Club', 5),                 // m1: BOS by score
+    ev('2', '2026-12-27', 'Los Angeles Golf Club', 3, 'Jupiter Links Golf Club', 3, { flag: 'b' }), // m2: OT, winner flag
+    ev('3', '2027-01-03', 'New York Golf Club', 0, 'The Bay Golf Club', 0, { live: true }),     // m3: in progress
+    ev('9', '2027-03-22', 'Los Angeles Golf Club', 6, 'New York Golf Club', 4, { name: 'TGL Finals, Match 1' }),
+    ev('10', '2027-03-23', 'Los Angeles Golf Club', 5, 'New York Golf Club', 2, { name: 'TGL Finals, Match 2' }),
+  ].map(E.readTglEvent);
+  assert.deepEqual([events[0].a, events[0].b, events[0].winner], ['BOS', 'MOT', 'BOS']);
+  assert.equal(events[1].winner, 'JUP');
+  assert.equal(events[2].winner, null);
+
+  const s = T.tglState({ results: { m2: 'LA' }, manual: { m2: true } });
+  const changes = E.mergeTglResults(s, events);
+  assert.equal(s.results.m1, 'BOS');
+  assert.equal(s.results.m2, 'LA');            // Commish's result kept
+  assert.equal(s.results.m3, undefined);
+  assert.equal(s.playoffs.length, 2);
+  assert.deepEqual(s.playoffs.map((p) => p.stage), ['Finals G1', 'Finals G2']);
+  assert.equal(s.champion, 'LA');
+  assert.ok(changes.length >= 4);
+  assert.deepEqual(E.mergeTglResults(s, events), []);   // second run: nothing new
+});

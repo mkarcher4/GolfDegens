@@ -1330,7 +1330,17 @@ function degenProfilesCard(st) {
 // ───────────────────────── TGL mode ─────────────────────────
 const tglTeam = (id, cls = '') => { const t = T.teamById(id); return t ? `<span class="tgl-team ${cls}" data-team="${id}">${esc(t.short)}</span>` : ''; };
 const fmtTglDate = (m) => (m.tbc ? m.tbc : m.date ? new Date(`${m.date}T12:00:00`).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) : 'TBD');
+// Pull TGL results from ESPN when the tab opens (the server throttles to every 10 minutes).
+function syncTgl(force) {
+  if (S.tglSyncing || (!force && Date.now() - (S.tglSyncedLocal || 0) < 5 * 60e3)) return;
+  S.tglSyncing = true; S.tglSyncedLocal = Date.now();
+  api(`/api/tgl?sync=1${force ? `&force=1&pin=${encodeURIComponent(S.adminPin || '')}` : ''}`)
+    .then((d) => { S.tgl = T.tglState(d.tgl); if (d.changes && d.changes.length) toast(d.changes.slice(0, 3).join(' · ')); else if (force) toast(d.error ? `ESPN sync failed: ${d.error}` : 'Up to date with ESPN', !!d.error); })
+    .catch((e) => { if (force) toast(e.message, true); })
+    .finally(() => { S.tglSyncing = false; if (S.route.tab === 'tgl') render(); });
+}
 function renderTgl() {
+  syncTgl(false);
   const s = S.tgl || T.tglState();
   const own = T.tglOwners(s);
   const clock = T.tglClock(s);
@@ -1387,15 +1397,17 @@ function renderTgl() {
       return admin ? `<button type="button" class="tgl-side ${won ? 'won' : ''} ${lost ? 'lost' : ''}" data-tglwin="${m.id}" data-team="${id}" title="Tap to set the winner">${inner}</button>`
         : `<span class="tgl-side ${won ? 'won' : ''} ${lost ? 'lost' : ''}">${inner}</span>`;
     };
+    const src = m.winner && s.manual[m.id] ? '<span class="faint tgl-src" title="Set by the Commish">✎</span>' : '';
     const betTxt = m.bet ? (m.winner ? `<span class="tgl-bet done">${esc(m.winner === m.a ? m.da : m.db)} +${money(m.stake)}</span>` : `<span class="tgl-bet">${money(m.stake)} bet</span>`) : '';
     return `<div class="tgl-match ${m.winner ? 'final' : ''}">
       <div class="tgl-m1"><span>${m.playoff ? `<b>${esc(m.stage)}</b>` : `#${m.n}`} · ${esc(fmtTglDate(m))}${m.time ? ` · ${esc(m.time)}` : ''}${m.tv ? ` · ${esc(m.tv)}` : ''}</span>${betTxt}${admin && m.playoff ? ` <button type="button" class="linkish" data-tglrmpo="${m.id}">Remove</button>` : ''}</div>
-      <div class="tgl-m2">${side(m.a, m.da)}<span class="vs">vs</span>${side(m.b, m.db)}</div></div>`;
+      <div class="tgl-m2">${side(m.a, m.da)}<span class="vs">vs</span>${side(m.b, m.db)}${src}</div></div>`;
   };
   const reg = ms.filter((m) => !m.playoff), po = ms.filter((m) => m.playoff);
   html += `<section class="card"><div class="card-h"><h2>TGL Schedule</h2><span class="right faint" style="font-size:12px">${reg.filter((m) => m.winner).length}/${reg.length} played</span></div>
     <div class="tgl-matches">${reg.map(matchRow).join('')}</div>
-    ${admin ? '<div class="note">Commish: tap the winning team to record a result; tap it again to clear.</div>' : ''}</section>`;
+    <div class="note">Results sync from ESPN automatically${s.syncedAt ? ` · last checked ${new Date(s.syncedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : ''}${s.syncNote ? ` · ${esc(s.syncNote)}` : ''}.${admin ? ' Commish: tap the winning team to set or correct a result (your result always beats ESPN); tap it again to clear.' : ''}</div>
+    ${admin ? `<div class="card-b"><button class="btn sm" type="button" id="tglSync" ${S.tglSyncing ? 'disabled' : ''}>${S.tglSyncing ? 'Syncing…' : 'Sync with ESPN now'}</button></div>` : ''}</section>`;
 
   html += `<section class="card"><div class="card-h"><h2>TGL Playoffs</h2></div>
     ${po.length ? `<div class="tgl-matches">${po.map(matchRow).join('')}</div>` : '<div class="empty">Play-in, Semifinals and the best-of-3 Finals (Mar. 22–23) show up here once they’re set.</div>'}
@@ -1796,6 +1808,7 @@ document.addEventListener('click', async (e) => {
     }
     return render();
   }
+  if (el.id === 'tglSync') { syncTgl(true); return render(); }
   if (el.dataset.tglwin || el.dataset.tglrmpo || ['tglSaveOrder', 'tglUndo', 'tglReset', 'tglPoAdd'].includes(el.id)) {
     const call = (body) => api('/api/tgl', { adminPin: S.adminPin, ...body }).then((d) => { S.tgl = T.tglState(d.tgl); if (d.msg) toast(d.msg); render(); }).catch((err) => toast(err.message, true));
     if (el.dataset.tglwin) { const m = T.tglMatches(S.tgl).find((x) => x.id === el.dataset.tglwin); return call({ action: 'setResult', id: m.id, winner: m.winner === el.dataset.team ? null : el.dataset.team }); }

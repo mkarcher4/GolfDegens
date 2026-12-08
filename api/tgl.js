@@ -7,12 +7,39 @@ import * as store from '../server/store.js';
 import * as T from '../js/tgl.js';
 import { loadConfig, bump, send, body, pinOk, isAdmin, wrap } from '../server/common.js';
 import { notifyDegen } from '../server/webpush.js';
+import { fetchTglEvents, mergeTglResults } from '../server/tgl-espn.js';
+
+const SYNC_EVERY = 10 * 60 * 1000;
 
 export const TGL_KEY = 'gd:tgl';
 const teamOk = (id) => !!T.teamById(id);
 
+// GET /api/tgl?sync=1 — pull results from ESPN (at most every 10 minutes unless the Commish forces it).
+async function sync(s, force) {
+  if (!force && Date.now() - (s.syncedAt || 0) < SYNC_EVERY) return { changes: [], skipped: true };
+  s.syncedAt = Date.now();
+  try {
+    const events = await fetchTglEvents(s.season);
+    const changes = mergeTglResults(s, events);
+    s.syncNote = events.length ? `ESPN: ${events.length} matches, ${events.filter((e) => e.winner).length} final` : 'ESPN returned no TGL matches yet';
+    return { changes };
+  } catch (e) {
+    s.syncNote = `ESPN sync failed: ${e.message}`;
+    return { changes: [], error: e.message };
+  }
+}
+
 export default wrap(async (req, res) => {
-  if (req.method !== 'POST') return send(res, 405, { error: 'POST only' });
+  if (req.method === 'GET') {
+    const { query } = await import('../server/common.js');
+    const q = query(req);
+    const s = T.tglState(await store.get(TGL_KEY));
+    const force = q.force === '1' && isAdmin(q.pin);
+    const out = await sync(s, force);
+    if (!out.skipped) { await store.set(TGL_KEY, s); if (out.changes.length) await bump(); }
+    return send(res, 200, { ok: true, tgl: s, changes: out.changes, error: out.error || null });
+  }
+  if (req.method !== 'POST') return send(res, 405, { error: 'GET or POST only' });
   const b = await body(req);
   const admin = !!(b.adminPin && isAdmin(b.adminPin));
   const config = await loadConfig();
@@ -53,12 +80,13 @@ export default wrap(async (req, res) => {
       const m = T.tglMatches(s).find((x) => x.id === b.id);
       if (!m) return send(res, 404, { error: 'Unknown match' });
       if (b.winner && b.winner !== m.a && b.winner !== m.b) return send(res, 400, { error: 'Winner must be one of the two teams' });
-      if (b.winner) s.results[b.id] = b.winner; else delete s.results[b.id];
+      if (b.winner) { s.results[b.id] = b.winner; s.manual[b.id] = true; } else { delete s.results[b.id]; delete s.manual[b.id]; }
       return save();
     }
     case 'setChampion':
       if (b.team && !teamOk(b.team)) return send(res, 400, { error: 'Unknown team' });
       s.champion = b.team || null;
+      s.championManual = !!b.team;
       return save(b.team ? `${T.teamById(b.team).short} set as SoFi Cup champion` : 'Champion cleared');
     case 'addPlayoff': {
       if (!teamOk(b.a) || !teamOk(b.b) || b.a === b.b) return send(res, 400, { error: 'Pick two different teams' });
