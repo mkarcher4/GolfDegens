@@ -1238,10 +1238,69 @@ function degenCareer(st, rec, d) {
     favorites: mine.slice(0, 5).map((r) => ({ golfer: r.golfer, n: r.by[d], won: Object.values(r.winsYD || {}).reduce((a, m) => a + (m[d] || 0), 0) })),
   };
 }
+// Draft DNA: the average skill percentiles of the golfers a Degen drafts (each pick counts once),
+// compared with the whole league's picks. Uses current ratings (last 300 shots), so it's a lens, not history.
+const DNA_AREAS = [['ott', 'Off the Tee', 'driving'], ['app', 'Approach', 'approach play'], ['arg', 'Short game', 'short game'], ['putt', 'Putting', 'putting']];
+function degenDna(st, degens) {
+  if (!SKILLS.index) return null;
+  const acc = () => ({ picks: 0, rated: 0, pct: { ott: [0, 0], app: [0, 0], arg: [0, 0], putt: [0, 0] }, lsg: [0, 0], dist: [0, 0] });
+  const per = Object.fromEntries(degens.map((d) => [d, acc()])), all = acc();
+  const add = (a, sk, n) => {
+    a.picks += n;
+    if (!sk) return;
+    a.rated += n;
+    for (const [k] of DNA_AREAS) if (sk.pct && sk.pct[k] != null) { a.pct[k][0] += sk.pct[k] * n; a.pct[k][1] += n; }
+    if (sk.lsg != null) { a.lsg[0] += sk.lsg * n; a.lsg[1] += n; }
+    if (sk.dist != null) { a.dist[0] += sk.dist * n; a.dist[1] += n; }
+  };
+  for (const r of st.rows) {
+    const sk = findSkill(SKILLS.index, r.golfer);
+    for (const d of degens) { const n = r.by[d] || 0; if (n) { add(per[d], sk, n); add(all, sk, n); } }
+  }
+  const avg = ([t, n]) => (n ? t / n : null);
+  const fin = (a) => ({ picks: a.picks, rated: a.rated, pct: Object.fromEntries(DNA_AREAS.map(([k]) => [k, avg(a.pct[k])])), lsg: avg(a.lsg), dist: avg(a.dist) });
+  const league = fin(all);
+  const out = { league };
+  for (const d of degens) {
+    const x = fin(per[d]);
+    x.delta = Object.fromEntries(DNA_AREAS.map(([k]) => [k, x.pct[k] != null && league.pct[k] != null ? x.pct[k] - league.pct[k] : null]));
+    out[d] = x;
+  }
+  return out;
+}
+function dnaHtml(dna, d) {
+  const x = dna && dna[d];
+  if (!x || !x.rated) return '';
+  const L_ = dna.league;
+  const ranked = DNA_AREAS.filter(([k]) => x.delta[k] != null).sort((a, b) => x.delta[b[0]] - x.delta[a[0]]);
+  const fav = ranked[0], avoid = ranked[ranked.length - 1];
+  const big = (k) => Math.abs(x.delta[k]) >= 2;
+  const say = [];
+  if (fav && x.delta[fav[0]] > 0 && big(fav[0])) say.push(`Favors <b>${fav[2]}</b>`);
+  if (avoid && avoid !== fav && x.delta[avoid[0]] < 0 && big(avoid[0])) say.push(`passes on <b>${avoid[2]}</b>`);
+  const joined = say.join(', ');
+  const insight = say.length ? `${joined[0].toUpperCase()}${joined.slice(1)}.` : 'Balanced — drafts close to the league on every skill.';
+  const rows = DNA_AREAS.map(([k, label]) => {
+    const dv = x.delta[k];
+    if (dv == null) return '';
+    const w = Math.min(50, (Math.abs(dv) / 10) * 50);
+    return `<div class="dna-row"><span class="sk-l">${label}</span><span class="dna-bar"><i class="${dv >= 0 ? 'up' : 'down'}" style="${dv >= 0 ? 'left:50%' : `right:50%`};width:${w}%"></i></span><span class="dna-v num ${dv >= 0.5 ? 'up' : dv <= -0.5 ? 'down' : ''}">${dv >= 0 ? '+' : '−'}${Math.abs(dv).toFixed(1)}</span></div>`;
+  }).join('');
+  const fmt = (v, f) => (v == null ? '–' : f(v));
+  return `<div class="pf-sub">Draft DNA</div>
+    <div class="dna-insight">${insight}</div>
+    <div class="dna-rows">${rows}</div>
+    <div class="dna-facts"><div><span class="faint">Avg pick LSG+</span> <b class="num">${fmt(x.lsg, (v) => v.toFixed(1))}</b> <span class="faint">(lg ${fmt(L_.lsg, (v) => v.toFixed(1))})</span></div>
+      <div><span class="faint">Avg pick distance</span> <b class="num">${fmt(x.dist, (v) => `${Math.round(v)} yds`)}</b> <span class="faint">(lg ${fmt(L_.dist, (v) => Math.round(v))})</span></div></div>
+    <div class="dna-note faint">Percentile points vs. the league's picks · ${Math.round((100 * x.rated) / x.picks)}% of picks rated</div>`;
+}
+
 function degenProfilesCard(st) {
   const degens = S.config.degens, sel = (S.pfDegens || []).filter((d) => degens.includes(d));
   const rec = seasonRecordStats();
   const show = sel.length ? sel : degens;
+  if (!SKILLS.data && !SKILLS.error) loadSkills();
+  const dna = degenDna(st, degens);
   const stat = (v, l) => `<div class="pf-stat"><b class="num">${v}</b><span>${l}</span></div>`;
   const cards = show.map((d) => {
     const c = degenCareer(st, rec, d);
@@ -1253,6 +1312,7 @@ function degenProfilesCard(st) {
         <div><span class="faint">Win rate</span> <b>${(c.hitRate * 100).toFixed(1)}%</b></div>
         ${c.loyal ? `<div><span class="faint">Most drafted</span> <b>${esc(c.loyal.golfer)}</b> · ×${c.loyal.n} (${Math.round(c.loyal.share * 100)}% of drafts)</div>` : ''}
       </div>
+      ${dnaHtml(dna, d)}
       <div class="pf-sub">Favorites</div>
       <ol class="pf-fav">${c.favorites.map((f, i) => `<li><span class="pf-i">${i + 1}.</span><span class="pf-g">${esc(f.golfer)}${f.won ? ` <span class="st-dots">${'<span class="st-dot"></span>'.repeat(Math.min(f.won, 3))}</span>` : ''}</span><b class="num">×${f.n}</b></li>`).join('')}</ol>
     </div>`;
@@ -1260,7 +1320,7 @@ function degenProfilesCard(st) {
   return `<section class="card"><div class="card-h"><h2>Degen Profiles</h2><span class="right faint" style="font-size:12px">Career</span></div>
     <div class="filters">${[['all', 'All'], ...degens.map((d) => [d, d])].map(([k, l]) => `<button type="button" data-pfdeg="${k}" aria-pressed="${k === 'all' ? !sel.length : sel.includes(k)}">${esc(l)}</button>`).join('')}</div>
     <div class="profiles">${cards}</div>
-    <div class="note">Career = 2024 on. Wins, FRLs and Won (gross winnings) come from the season leaderboards plus the app; MMGW wins are tracked in the app; drafts and golfers from the draft history. Win rate = wins ÷ drafts. <span class="st-dot st-dot-key"></span> = a tournament won with that golfer.</div>
+    <div class="note">Career = 2024 on. Wins, FRLs and Won (gross winnings) come from the season leaderboards plus the app; MMGW wins are tracked in the app; drafts and golfers from the draft history. Win rate = wins ÷ drafts. <span class="st-dot st-dot-key"></span> = a tournament won with that golfer. Draft DNA uses each golfer's current Losing Strokes Gained ratings (last 300 shots), so older picks are judged on today's form.</div>
   </section>`;
 }
 
