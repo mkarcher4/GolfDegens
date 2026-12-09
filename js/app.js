@@ -576,7 +576,7 @@ function skillCardHtml(name) {
     if (v == null) return `<div class="sk-row"><span class="sk-l">${label}</span><span class="sk-bar"><i style="width:0"></i></span><span class="sk-v faint">–</span></div>`;
     return `<div class="sk-row"><span class="sk-l">${label}</span><span class="sk-bar"><i class="${pctTier(pc)}" style="width:${Math.max(4, pc)}%"></i></span><span class="sk-v"><b class="num">${v.toFixed(1)}</b> <span class="faint">${ordinal(pc)}</span></span></div>`;
   }).join('');
-  const facts = SKILL_FACTS.filter(([k]) => p[k] != null).map(([k, label, f]) => `<div><span class="faint">${label}</span> <b class="num">${f(p[k])}</b></div>`).join('');
+  const facts = SKILL_FACTS.filter(([k]) => p[k] != null).map(([k, label, f]) => `<div class="sk-fact"><span class="faint">${label}</span><span><b class="num">${f(p[k])}</b>${p.rk && p.rk[k] ? ` <span class="sk-rk num">${p.rk[k].rank}/${p.rk[k].of}</span>` : ''}</span></div>`).join('');
   const total = SKILLS.data.ranked || SKILLS.data.count;
   const updated = SKILLS.data.ts ? new Date(SKILLS.data.ts).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '';
   return `<div class="skill-card">

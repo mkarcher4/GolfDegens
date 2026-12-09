@@ -32,3 +32,11 @@ test('percentiles, LSG+ rank, name matching and links', () => {
 test('no table → nothing found (app hides the card instead of breaking)', () => {
   assert.deepEqual(S.parseLsgAllStats('<html><body>Maintenance</body></html>').players, []);
 });
+
+test('extra stats get a rank out of the golfers with that stat (higher is better)', () => {
+  const { players } = S.withPercentiles(S.parseLsgAllStats(html).players);
+  const s = S.findSkill(S.skillIndex(players), 'Scottie Scheffler');
+  for (const f of ['ballSpd', 'dist', 'fwy', 'sgArg', 'sgPutt']) assert.ok(s.rk[f].rank >= 1 && s.rk[f].rank <= s.rk[f].of, f);
+  const top = players.filter((p) => p.ballSpd != null).sort((a, b) => b.ballSpd - a.ballSpd)[0];
+  assert.equal(top.rk.ballSpd.rank, 1);
+});

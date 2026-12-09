@@ -700,7 +700,9 @@ tr.cut-line span { font-size: 11px; font-weight: 800; letter-spacing: .4px; text
 .sk-bar i.elite { background: #1E8E4E; } .sk-bar i.good { background: #6DBB8A; }
 .sk-bar i.avg { background: #E3B341; } .sk-bar i.weak { background: #D9634C; }
 .sk-v { text-align: right; white-space: nowrap; font-size: 13px; }
-.sk-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin-top: 10px; font-size: 12.5px; }
+.sk-facts { display: grid; grid-template-columns: 1fr; gap: 5px; margin-top: 10px; font-size: 13px; }
+.sk-fact { display: flex; justify-content: space-between; gap: 8px; }
+.sk-rk { font-size: 11.5px; font-weight: 700; color: var(--navy); background: #E8EEF7; border-radius: 6px; padding: 1px 6px; margin-left: 6px; }
 .sk-foot { margin-top: 10px; font-size: 11.5px; color: var(--ink-3); line-height: 1.45; }
 .sk-foot a { color: var(--blue, #0B4F9C); font-weight: 700; }
 .sk-details { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
@@ -750,3 +752,6 @@ button.tgl-side { cursor: pointer; }
 .tgl-admin select, .tgl-admin input { height: 34px; }
 .tgl-stake input { width: 60px; margin-left: 4px; }
 .linkish { background: none; border: 0; color: #C0503B; font-size: 12px; cursor: pointer; padding: 0; font-family: inherit; }
+.sk-row { grid-template-columns: minmax(0, 1fr) minmax(70px, 1.1fr) auto; }
+.sk-v { min-width: 84px; }
+@media (max-width: 380px) { .sk-row { grid-template-columns: minmax(0, 1fr) minmax(60px, 1fr) auto; gap: 6px; } .sk-v { min-width: 80px; font-size: 12.5px; } }

@@ -113,9 +113,22 @@ export function withPercentiles(players) {
   return { players: out, ranked: ranked.length };
 }
 
+// Rank (1 = best) and count for each extra stat, so the card can show "12/180". Higher is better for all five.
+export function factRanks(players) {
+  for (const [f] of SKILL_FACTS) {
+    const has = players.filter((p) => p[f] != null).sort((a, b) => b[f] - a[f]);
+    has.forEach((p, i) => {
+      p.rk = p.rk || {};
+      p.rk[f] = { rank: i && has[i - 1][f] === p[f] ? has[i - 1].rk[f].rank : i + 1, of: has.length };
+    });
+  }
+  return players;
+}
+
 // Index by name key, with a "last name + first initial" fallback for spelling differences
 // (e.g. "Byeong Hun An" vs "Byeong-Hun An", "Matt" vs "Matthew").
 export function skillIndex(players) {
+  factRanks(players || []);
   const byKey = new Map(), byShort = new Map();
   for (const p of players || []) {
     const k = nameKey(p.name);
