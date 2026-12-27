@@ -755,3 +755,5 @@ button.tgl-side { cursor: pointer; }
 .sk-row { grid-template-columns: minmax(0, 1fr) minmax(70px, 1.1fr) auto; }
 .sk-v { min-width: 84px; }
 @media (max-width: 380px) { .sk-row { grid-template-columns: minmax(0, 1fr) minmax(60px, 1fr) auto; gap: 6px; } .sk-v { min-width: 80px; font-size: 12.5px; } }
+
+.tgl-odds { font-size: 12px; font-weight: 700; color: var(--navy); background: #E8EEF7; border-radius: 6px; padding: 1px 6px; margin-left: 6px; vertical-align: 1px; }

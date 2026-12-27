@@ -6,14 +6,18 @@
 export const TGL_SEASON = 2027;
 
 export const TGL_TEAMS = [
-  { id: 'ATL', name: 'Atlanta Drive GC', short: 'Atlanta', roster: ['Justin Thomas', 'Billy Horschel', 'Patrick Cantlay', 'Chris Gotterup', 'Michael Brennan'] },
-  { id: 'BAY', name: 'The Bay Golf Club', short: 'The Bay', roster: ['Wyndham Clark', 'Min Woo Lee', 'Ludvig Åberg', 'Blades Brown', 'Ryan Fox'] },
-  { id: 'BOS', name: 'Boston Common Golf', short: 'Boston', roster: ['Rory McIlroy', 'Shane Lowry', 'Keegan Bradley', 'Hideki Matsuyama', 'Michael Thorbjornsen'] },
-  { id: 'JUP', name: 'Jupiter Links Golf Club', short: 'Jupiter', roster: ['Tiger Woods', 'Tom Kim', 'Max Homa', 'Akshay Bhatia', 'Keith Mitchell'] },
-  { id: 'LA', name: 'Los Angeles Golf Club', short: 'Los Angeles', roster: ['Tommy Fleetwood', 'Justin Rose', 'Collin Morikawa', 'Sahith Theegala', 'Ben James'] },
-  { id: 'MOT', name: 'Motor City Golf Club', short: 'Motor City', roster: ['Brooks Koepka', 'Jackson Koivun', 'Si Woo Kim', 'Jake Knapp', 'Bud Cauley'] },
-  { id: 'NY', name: 'New York Golf Club', short: 'New York', roster: ['Matt Fitzpatrick', 'Rickie Fowler', 'Cameron Young', 'Ben Griffin', 'Alex Fitzpatrick'] },
+  { id: 'ATL', odds: 450, name: 'Atlanta Drive GC', short: 'Atlanta', roster: ['Justin Thomas', 'Billy Horschel', 'Patrick Cantlay', 'Chris Gotterup', 'Michael Brennan'] },
+  { id: 'BAY', odds: 475, name: 'The Bay Golf Club', short: 'The Bay', roster: ['Wyndham Clark', 'Min Woo Lee', 'Ludvig Åberg', 'Blades Brown', 'Ryan Fox'] },
+  { id: 'BOS', odds: 425, name: 'Boston Common Golf', short: 'Boston', roster: ['Rory McIlroy', 'Shane Lowry', 'Keegan Bradley', 'Hideki Matsuyama', 'Michael Thorbjornsen'] },
+  { id: 'JUP', odds: 800, name: 'Jupiter Links Golf Club', short: 'Jupiter', roster: ['Tiger Woods', 'Tom Kim', 'Max Homa', 'Akshay Bhatia', 'Keith Mitchell'] },
+  { id: 'LA', odds: 550, name: 'Los Angeles Golf Club', short: 'Los Angeles', roster: ['Tommy Fleetwood', 'Justin Rose', 'Collin Morikawa', 'Sahith Theegala', 'Ben James'] },
+  { id: 'MOT', odds: 600, name: 'Motor City Golf Club', short: 'Motor City', roster: ['Brooks Koepka', 'Jackson Koivun', 'Si Woo Kim', 'Jake Knapp', 'Bud Cauley'] },
+  { id: 'NY', odds: 450, name: 'New York Golf Club', short: 'New York', roster: ['Matt Fitzpatrick', 'Rickie Fowler', 'Cameron Young', 'Ben Griffin', 'Alex Fitzpatrick'] },
 ];
+// SoFi Cup odds to win the 2027 title (pre-season, Dec 26, 2026).
+export const TGL_ODDS_NOTE = 'SoFi Cup odds, Dec 26';
+// Teams sorted by best odds (shortest price first).
+export const teamsByOdds = () => [...TGL_TEAMS].sort((a, b) => (a.odds ?? 1e9) - (b.odds ?? 1e9) || a.name.localeCompare(b.name));
 export const teamById = (id) => TGL_TEAMS.find((t) => t.id === id) || null;
 
 // 2027 regular season (all times ET). Matches 8–9 were announced as "Jan. 17 or 18".

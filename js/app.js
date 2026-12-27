@@ -1354,23 +1354,24 @@ function renderTgl() {
     const canPick = clock && (mine || admin);
     html += `<section class="card" id="tglDraft"><div class="card-h"><h2>TGL Draft</h2><span class="right faint num">${clock ? `Pick ${clock.pick} of ${clock.of}` : ''}</span></div>`;
     if (!s.order.length) {
-      html += `<div class="empty">The Commish hasn’t set the TGL draft order yet.${admin ? '' : '<br><span class="faint">Once it’s set, each Degen picks one team. The 7th team goes undrafted.</span>'}</div>`;
+      html += `<div class="empty" style="padding-bottom:8px">The Commish hasn’t set the TGL draft order yet.</div>
+        <div class="tgl-teams">${T.teamsByOdds().map((t) => `<div class="tgl-pick"><div><b>${esc(t.name)}</b>${t.odds != null ? ` <span class="tgl-odds num">${L.fmtOdds(t.odds)}</span>` : ''}<div class="faint tgl-roster">${t.roster.map(esc).join(' · ')}</div></div></div>`).join('')}</div>`;
     } else {
       html += `<div class="draft-banner ${mine ? 'mine' : ''}"><div class="clock">${esc(clock.degen)}</div><div class="meta">${mine ? '<b>You’re on the clock.</b> Pick your TGL team.' : 'On the clock'}</div></div>
         ${pushRowHtml()}
         <div class="order-strip">${s.order.map((d, i) => `<span class="slot ${i === s.picks.length ? 'now' : ''} ${d === S.me ? 'me' : ''}">${i === s.picks.length ? '▶ ' : ''}${esc(d)}${own.size && s.picks[i] ? ` <span class="faint" style="font-weight:500">${esc(T.teamById(s.picks[i].team).short)}</span>` : ''}</span>`).join('')}</div>
-        <div class="tgl-teams">${T.TGL_TEAMS.map((t) => {
+        <div class="tgl-teams">${T.teamsByOdds().map((t) => {
           const by = own.get(t.id);
           const armed = S.tglArmed === t.id;
-          return `<div class="tgl-pick ${by ? 'taken' : ''}"><div><b>${esc(t.name)}</b><div class="faint tgl-roster">${t.roster.map(esc).join(' · ')}</div></div>
+          return `<div class="tgl-pick ${by ? 'taken' : ''}"><div><b>${esc(t.name)}</b>${t.odds != null ? ` <span class="tgl-odds num">${L.fmtOdds(t.odds)}</span>` : ''}<div class="faint tgl-roster">${t.roster.map(esc).join(' · ')}</div></div>
             ${by ? degenTag(by) : `<button class="btn sm ${armed ? 'green' : 'primary'}" type="button" data-tglpick="${t.id}" ${canPick ? '' : 'disabled'}>${armed ? 'Confirm' : 'Draft'}</button>`}</div>`;
         }).join('')}</div>`;
     }
     if (admin) html += tglAdminDraftHtml(s, degens);
-    html += `<div class="note">One round. The team left over goes undrafted: its matches still count in the standings, with no bet.</div></section>`;
+    html += `<div class="note">Sorted by ${T.TGL_ODDS_NOTE} (best first). One round. The team left over goes undrafted: its matches still count in the standings, with no bet.</div></section>`;
   } else {
     // Teams (after the draft)
-    html += `<section class="card"><div class="card-h"><h2>TGL Teams</h2></div><div class="tgl-teams">${T.TGL_TEAMS.map((t) => `<div class="tgl-pick ${own.get(t.id) ? '' : 'undrafted-team'}"><div><b>${esc(t.name)}</b><div class="faint tgl-roster">${t.roster.map(esc).join(' · ')}</div></div>${own.get(t.id) ? degenTag(own.get(t.id)) : '<span class="undrafted">Undrafted</span>'}</div>`).join('')}</div>
+    html += `<section class="card"><div class="card-h"><h2>TGL Teams</h2></div><div class="tgl-teams">${T.teamsByOdds().map((t) => `<div class="tgl-pick ${own.get(t.id) ? '' : 'undrafted-team'}"><div><b>${esc(t.name)}</b>${t.odds != null ? ` <span class="tgl-odds num">${L.fmtOdds(t.odds)}</span>` : ''}<div class="faint tgl-roster">${t.roster.map(esc).join(' · ')}</div></div>${own.get(t.id) ? degenTag(own.get(t.id)) : '<span class="undrafted">Undrafted</span>'}</div>`).join('')}</div>
       ${admin ? tglAdminDraftHtml(s, degens) : ''}</section>`;
   }
 
