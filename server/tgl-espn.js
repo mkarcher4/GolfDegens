@@ -39,18 +39,18 @@ export function readTglEvent(ev) {
   const label = `${ev.name || ''} ${ev.shortName || ''} ${((comp.notes || [])[0] || {}).headline || ''} ${(ev.season && ev.season.slug) || ''}`;
   const stage = /play[- ]?in/i.test(label) ? 'Play-in' : /semi/i.test(label) ? 'Semifinal' : /final/i.test(label) && /match\s*1|game\s*1/i.test(label) ? 'Finals G1'
     : /final/i.test(label) && /match\s*2|game\s*2/i.test(label) ? 'Finals G2' : /final/i.test(label) && /match\s*3|game\s*3/i.test(label) ? 'Finals G3' : null;
-  return { id: String(ev.id || ''), date: String(ev.date || comp.date || '').slice(0, 10), a: cs[0].team, b: cs[1].team, winner: final ? winner : null, final, stage };
+  return { id: String(ev.id || ''), date: String(ev.date || comp.date || '').slice(0, 10), a: cs[0].team, b: cs[1].team, sa: cs[0].score, sb: cs[1].score, winner: final ? winner : null, final, stage };
 }
 
 // Fetch every TGL event for the season (one range request, falling back to one request per match day).
-export async function fetchTglEvents(season = T.TGL_SEASON) {
+export async function fetchTglEvents(season = T.TGL_SEASON, onlyDays = null) {
   const from = `${season - 1}1201`, to = `${season}0331`;
   try {
     const d = await getJSON(`${BASE}?dates=${from}-${to}&limit=100`);
     const evs = (d.events || []).map(readTglEvent).filter(Boolean);
     if (evs.length) return evs;
   } catch (e) { console.warn('TGL range fetch failed', e.message); }
-  const days = [...new Set(T.TGL_SCHEDULE.map((m) => m.date))];
+  const days = onlyDays && onlyDays.length ? onlyDays : [...new Set(T.TGL_SCHEDULE.map((m) => m.date))];
   const out = [];
   for (const day of days) {
     try { const d = await getJSON(`${BASE}?dates=${ymd(day)}`); out.push(...(d.events || []).map(readTglEvent).filter(Boolean)); } catch {}
@@ -78,6 +78,12 @@ export function mergeTglResults(s, events) {
       m = { id: `p${e.id || Date.now().toString(36)}`, espnId: e.id, stage: e.stage || 'Playoff', date: e.date, time: '', tv: '', a: e.a, b: e.b, auto: true };
       s.playoffs.push(m);
       changes.push(`Added ${m.stage}: ${T.teamById(e.a).short} vs ${T.teamById(e.b).short}`);
+    }
+    if (m && e.final && Number.isFinite(e.sa) && Number.isFinite(e.sb)) {
+      // Store the final score in the schedule's team order.
+      const sc = m.a === e.a ? [e.sa, e.sb] : [e.sb, e.sa];
+      s.scores = s.scores || {};
+      if (!s.scores[m.id] || s.scores[m.id][0] !== sc[0] || s.scores[m.id][1] !== sc[1]) s.scores[m.id] = sc;
     }
     if (!m || !e.winner || (s.manual && s.manual[m.id])) continue;
     if (s.results[m.id] !== e.winner) { s.results[m.id] = e.winner; changes.push(`${T.teamById(e.winner).short} won ${m.stage || `match ${m.id.slice(1)}`}`); }

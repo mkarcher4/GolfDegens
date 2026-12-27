@@ -39,8 +39,8 @@ export const TGL_SCHEDULE = [
 ];
 export const PLAYOFF_STAGES = ['Play-in', 'Semifinal', 'Finals G1', 'Finals G2', 'Finals G3'];
 
-export const DEFAULT_TGL = { season: TGL_SEASON, order: [], picks: [], results: {}, manual: {}, playoffs: [], champion: null, championManual: false, stake: 5, dates: {}, syncedAt: 0, syncNote: '' };
-export const tglState = (s) => ({ ...DEFAULT_TGL, ...(s || {}), results: { ...((s && s.results) || {}) }, manual: { ...((s && s.manual) || {}) }, dates: { ...((s && s.dates) || {}) }, playoffs: [...((s && s.playoffs) || [])] });
+export const DEFAULT_TGL = { season: TGL_SEASON, order: [], picks: [], results: {}, manual: {}, playoffs: [], champion: null, championManual: false, stake: 5, dates: {}, syncedAt: 0, syncNote: '', scores: {}, alerted: {} };
+export const tglState = (s) => ({ ...DEFAULT_TGL, ...(s || {}), results: { ...((s && s.results) || {}) }, manual: { ...((s && s.manual) || {}) }, dates: { ...((s && s.dates) || {}) }, playoffs: [...((s && s.playoffs) || [])], scores: { ...((s && s.scores) || {}) }, alerted: { ...((s && s.alerted) || {}) } });
 
 // Whose pick it is (one round, in the Commish's order), or null when every Degen has a team.
 export function tglClock(state) {
@@ -63,7 +63,7 @@ export function tglMatches(state) {
   return [...reg, ...po].map((m) => {
     const winner = s.results[m.id] || null;
     const da = own.get(m.a) || null, db = own.get(m.b) || null;
-    return { ...m, da, db, winner, bet: !!(da && db && da !== db), stake: s.stake };
+    return { ...m, da, db, winner, score: s.scores[m.id] || null, bet: !!(da && db && da !== db), stake: s.stake };
   });
 }
 
@@ -95,4 +95,31 @@ export function tglStandings(state, config) {
   for (const r of rows) r.net = r.matchNet + r.champNet;
   rows.sort((a, b) => b.pts - a.pts || b.w - a.w || a.l - b.l || b.net - a.net || a.team.localeCompare(b.team));
   return { rows, champion: s.champion, champDegen, champStake };
+}
+
+// Push alerts for matches that just went final: one to each Degen whose team played.
+export function finalAlerts(state) {
+  const s = tglState(state);
+  const out = [];
+  for (const m of tglMatches(s)) {
+    if (!m.winner || s.alerted[m.id]) continue;
+    const loser = m.winner === m.a ? m.b : m.a;
+    const W = teamById(m.winner), Lt = teamById(loser);
+    const wd = m.winner === m.a ? m.da : m.db, ld = m.winner === m.a ? m.db : m.da;
+    const sc = m.score ? (m.winner === m.a ? `${m.score[0]}–${m.score[1]}` : `${m.score[1]}–${m.score[0]}`) : '';
+    const what = `${W.short} beat ${Lt.short}${sc ? ` ${sc}` : ''}`;
+    const tag = `gd-tgl-${m.id}`;
+    if (wd) out.push({ id: m.id, degen: wd, payload: { title: 'TGL final: you won 🏆', body: `${what}.${m.bet ? ` +$${m.stake} from ${ld}.` : ''}`, url: '/#/tgl', tag } });
+    if (ld) out.push({ id: m.id, degen: ld, payload: { title: 'TGL final: you lost', body: `${what}.${m.bet ? ` −$${m.stake} to ${wd}.` : ''}`, url: '/#/tgl', tag } });
+    out.push({ id: m.id, degen: null });   // marks the match as alerted even if nobody owns either team
+  }
+  return out;
+}
+
+// True when a match from today or yesterday (ET) has started and still has no result — time to check ESPN.
+export function tglSyncDue(state, now = new Date()) {
+  const s = tglState(state);
+  const day = (d) => d.toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+  const today = day(now), yest = day(new Date(now - 864e5));
+  return tglMatches(s).some((m) => !m.winner && (m.date === today || m.date === yest));
 }

@@ -11,15 +11,29 @@ import { fetchTglEvents, mergeTglResults } from '../server/tgl-espn.js';
 
 const SYNC_EVERY = 10 * 60 * 1000;
 
+// Send "TGL final" alerts for newly final matches and mark them so nobody is alerted twice.
+// Only matches from the last 3 days alert, so a first sync of old results doesn't flood phones.
+export async function sendFinalAlerts(s) {
+  const recent = (id) => { const m = T.tglMatches(s).find((x) => x.id === id); return !m || !m.date || Date.now() - new Date(`${m.date}T23:59:00-05:00`) < 3 * 864e5; };
+  for (const a of T.finalAlerts(s)) {
+    s.alerted[a.id] = true;
+    if (!a.degen || !recent(a.id)) continue;
+    try { await notifyDegen(a.degen, a.payload); } catch (e) { console.warn('TGL alert failed', e.message); }
+  }
+}
+
 export const TGL_KEY = 'gd:tgl';
 const teamOk = (id) => !!T.teamById(id);
 
 // GET /api/tgl?sync=1 — pull results from ESPN (at most every 10 minutes unless the Commish forces it).
-async function sync(s, force) {
+export async function sync(s, force) {
   if (!force && Date.now() - (s.syncedAt || 0) < SYNC_EVERY) return { changes: [], skipped: true };
   s.syncedAt = Date.now();
   try {
-    const events = await fetchTglEvents(s.season);
+    // Days that still need a result (played already, no winner yet) — keeps the fallback lookup small.
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+    const due = [...new Set(T.tglMatches(s).filter((m) => !m.winner && m.date && m.date <= today).map((m) => m.date))];
+    const events = await fetchTglEvents(s.season, due);
     const changes = mergeTglResults(s, events);
     s.syncNote = events.length ? `ESPN: ${events.length} matches, ${events.filter((e) => e.winner).length} final` : 'ESPN returned no TGL matches yet';
     return { changes };
@@ -36,7 +50,7 @@ export default wrap(async (req, res) => {
     const s = T.tglState(await store.get(TGL_KEY));
     const force = q.force === '1' && isAdmin(q.pin);
     const out = await sync(s, force);
-    if (!out.skipped) { await store.set(TGL_KEY, s); if (out.changes.length) await bump(); }
+    if (!out.skipped) { await sendFinalAlerts(s); await store.set(TGL_KEY, s); if (out.changes.length) await bump(); }
     return send(res, 200, { ok: true, tgl: s, changes: out.changes, error: out.error || null });
   }
   if (req.method !== 'POST') return send(res, 405, { error: 'GET or POST only' });
@@ -80,7 +94,8 @@ export default wrap(async (req, res) => {
       const m = T.tglMatches(s).find((x) => x.id === b.id);
       if (!m) return send(res, 404, { error: 'Unknown match' });
       if (b.winner && b.winner !== m.a && b.winner !== m.b) return send(res, 400, { error: 'Winner must be one of the two teams' });
-      if (b.winner) { s.results[b.id] = b.winner; s.manual[b.id] = true; } else { delete s.results[b.id]; delete s.manual[b.id]; }
+      if (b.winner) { s.results[b.id] = b.winner; s.manual[b.id] = true; } else { delete s.results[b.id]; delete s.manual[b.id]; delete s.alerted[b.id]; }
+      if (b.winner && !s.alerted[b.id]) await sendFinalAlerts(s);
       return save();
     }
     case 'setChampion':

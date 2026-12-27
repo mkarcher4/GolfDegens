@@ -1,0 +1,21 @@
+# Checks ESPN for TGL results every 15 minutes during match hours (Dec–Mar, noon–midnight ET),
+# so "TGL final" alerts go out even when nobody has the app open.
+# Setup: in GitHub → Settings → Secrets and variables → Actions → Variables, add APP_URL
+# (your app's address, e.g. https://golf-degens.vercel.app).
+name: TGL results sync
+on:
+  schedule:
+    - cron: '*/15 17-23 * 12,1,2,3 *'
+    - cron: '*/15 0-5 * 12,1,2,3 *'
+  workflow_dispatch:
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Ping the app
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          if [ -z "$APP_URL" ]; then echo "Set the APP_URL repository variable first."; exit 0; fi
+          curl -fsS --max-time 60 "$APP_URL/api/tgl?sync=1" | head -c 400 || true

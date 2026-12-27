@@ -73,3 +73,19 @@ test('ESPN sync: reads matches, fills results, adds playoffs, crowns champion, n
   assert.ok(changes.length >= 4);
   assert.deepEqual(E.mergeTglResults(s, events), []);   // second run: nothing new
 });
+
+test('final alerts: winner and loser Degens each get one, with score and bet; never twice', async () => {
+  const order = ['MK', 'CC', 'JR', 'GW', 'MM', 'JS'];
+  const teams = ['LA', 'BOS', 'ATL', 'NY', 'JUP', 'BAY'];
+  const s = T.tglState({ order, picks: order.map((d, i) => ({ degen: d, team: teams[i] })), stake: 5,
+    results: { m1: 'BOS', m2: 'LA' }, scores: { m1: [7, 5], m2: [3, 4] } });
+  const a = T.finalAlerts(s);
+  const m1 = a.filter((x) => x.id === 'm1' && x.degen);   // BOS (CC) vs undrafted MOT: only CC, no bet
+  assert.deepEqual(m1.map((x) => x.degen), ['CC']);
+  assert.equal(m1[0].payload.body, 'Boston beat Motor City 7–5.');
+  const m2 = a.filter((x) => x.id === 'm2' && x.degen);   // JUP (MM) 3 – LA (MK) 4
+  assert.deepEqual(m2.map((x) => [x.degen, x.payload.title]), [['MK', 'TGL final: you won 🏆'], ['MM', 'TGL final: you lost']]);
+  assert.equal(m2[0].payload.body, 'Los Angeles beat Jupiter 4–3. +$5 from MM.');
+  s.alerted = { m1: true, m2: true };
+  assert.deepEqual(T.finalAlerts(s), []);
+});

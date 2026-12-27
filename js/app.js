@@ -165,7 +165,14 @@ function schedulePoll() {
   const drafting = ds && ds.hasOrder && !ds.complete;
   pollTimer = setTimeout(poll, drafting ? 3000 : 45000);
 }
+// On TGL match days, any open app nudges the server to check ESPN (the server throttles to every 10 minutes).
+function nudgeTgl() {
+  if (!S.tgl || !T.tglSyncDue(S.tgl) || Date.now() - (S.tglNudged || 0) < 5 * 60e3) return;
+  S.tglNudged = Date.now();
+  api('/api/tgl?sync=1').then((x) => { S.tgl = T.tglState(x.tgl); if (S.route.tab === 'tgl') render(); }).catch(() => {});
+}
 async function poll() {
+  nudgeTgl();
   try {
     const { ver } = await api('/api/state?only=ver');
     if (ver !== S.ver) { await loadAll(); render(); }
@@ -1402,7 +1409,7 @@ function renderTgl() {
     const betTxt = m.bet ? (m.winner ? `<span class="tgl-bet done">${esc(m.winner === m.a ? m.da : m.db)} +${money(m.stake)}</span>` : `<span class="tgl-bet">${money(m.stake)} bet</span>`) : '';
     return `<div class="tgl-match ${m.winner ? 'final' : ''}">
       <div class="tgl-m1"><span>${m.playoff ? `<b>${esc(m.stage)}</b>` : `#${m.n}`} · ${esc(fmtTglDate(m))}${m.time ? ` · ${esc(m.time)}` : ''}${m.tv ? ` · ${esc(m.tv)}` : ''}</span>${betTxt}${admin && m.playoff ? ` <button type="button" class="linkish" data-tglrmpo="${m.id}">Remove</button>` : ''}</div>
-      <div class="tgl-m2">${side(m.a, m.da)}<span class="vs">vs</span>${side(m.b, m.db)}${src}</div></div>`;
+      <div class="tgl-m2">${side(m.a, m.da)}<span class="vs ${m.score ? 'tgl-score num' : ''}">${m.score ? `${m.score[0]}–${m.score[1]}` : 'vs'}</span>${side(m.b, m.db)}${src}</div></div>`;
   };
   const reg = ms.filter((m) => !m.playoff), po = ms.filter((m) => m.playoff);
   html += `<section class="card"><div class="card-h"><h2>TGL Schedule</h2><span class="right faint" style="font-size:12px">${reg.filter((m) => m.winner).length}/${reg.length} played</span></div>
