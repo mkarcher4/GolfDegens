@@ -777,3 +777,23 @@ button.tgl-side { cursor: pointer; }
 .tgl-st-dg { display: inline-block; font-size: 10px; font-weight: 800; line-height: 1; padding: 2px 4px; border-radius: 4px; background: #E8EEF7; color: var(--navy); vertical-align: 1px; }
 tr.me .tgl-st-dg { background: var(--navy); color: #fff; }
 .tgl-st th.l, .tgl-st td.l { width: 36%; padding-left: 10px; }
+
+/* TGL player stats: sideways scroll with the player column frozen */
+.tgl-st-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+.tgl-st-players { table-layout: auto; min-width: 660px; }
+.tgl-st-players th, .tgl-st-players td { padding-left: 7px; padding-right: 7px; }
+.tgl-st-players .sticky { position: sticky; left: 0; z-index: 1; background: #fff; min-width: 118px; max-width: 128px; box-shadow: 1px 0 0 var(--line); }
+.tgl-st-players th.sticky { background: var(--blue, #0B4F9C); z-index: 2; }
+.tgl-st-players tr.me td.sticky { background: #F3F7FD; }
+.tgl-st-scroll::-webkit-scrollbar { height: 6px; }
+.tgl-st-scroll::-webkit-scrollbar-thumb { background: #C5CEDB; border-radius: 3px; }
+/* About this table chip */
+.about-chip { margin: 8px 12px 10px; }
+.about-chip > summary { display: inline-flex; align-items: center; gap: 4px; list-style: none; cursor: pointer; font-size: 12px; font-weight: 700; color: var(--navy); background: #E8EEF7; border-radius: 999px; padding: 4px 10px; }
+.about-chip > summary::-webkit-details-marker { display: none; }
+.about-chip[open] > summary { background: var(--navy); color: #fff; }
+.about-body { font-size: 12.5px; line-height: 1.45; color: var(--ink-2); margin-top: 8px; }
+.about-body p { margin: 0 0 6px; } .about-body ul { margin: 0 0 6px; padding-left: 18px; } .about-body li { margin: 2px 0; }
+
+.tgl-st-slider { display: flex; align-items: center; gap: 8px; padding: 8px 14px 2px; font-size: 11px; }
+.tgl-st-slider input[type=range] { flex: 1; accent-color: var(--navy); height: 20px; }

@@ -1354,9 +1354,22 @@ const TGL_TEAM_COLS = [
   ['hammerWinCount', 'H-W', 'Hammers won'], ['hammerLossCount', 'H-L', 'Hammers lost'], ['hammerPointsDifferential', 'H±', 'Hammer points differential'],
 ];
 const TGL_PLAYER_COLS = [
-  ['holePointsWon', 'Pts', 'Total points won'], ['holesWon', 'HW', 'Holes won'], ['triplesHolePointsWon', 'Tri', 'Triples points'],
-  ['singlesHolePointsWon', 'Sgl', 'Singles points'], ['avgDriverTotalYards', 'Drive', 'Avg driver distance (yds)'],
+  ['holePointsWon', 'Pts', 'Total points won'], ['holesWon', 'HW', 'Holes won'], ['triplesHolePointsWon', 'Tri', 'Points won in Triples (holes 1–9)'],
+  ['singlesHolePointsWon', 'Sgl', 'Points won in Singles (holes 10–15)'], ['avgDriverTotalYards', 'Drive', 'Average driver distance (yards)'],
+  ['firConsistency', 'Fwy%', 'Fairways hit'], ['girConsistency', 'GIR%', 'Greens in regulation'], ['scramblingCapability', 'Scr%', 'Scrambling: par or better after missing the green'],
+  ['shortPuttEfficiency', '0–10′', 'Putts made from 0–10 feet'], ['midPuttEfficiency', '10–30′', 'Putts made from 10–30 feet'], ['longPuttEfficiency', '30′+', 'Putts made from 30+ feet'],
 ];
+const isPctCol = (k) => /Consistency|Capability|Efficiency/.test(k);
+// Percent stats: use the site's own display ("80.0 %") when there is one; otherwise format the number.
+function tglPct(p, k) {
+  const d = p.d && p.d[k];
+  if (d) return d.replace(/\s*%$/, '').replace(/\.0$/, '');
+  const v = p.v[k];
+  if (v == null) return '–';
+  return String(Math.round(v <= 1 ? v * 100 : v));
+}
+// Small "About this table" chip that opens the column notes.
+const aboutChip = (key, html) => `<details class="about-chip" ${S.aboutOpen && S.aboutOpen[key] ? 'open' : ''} data-about="${key}"><summary>ⓘ About this table</summary><div class="about-body">${html}</div></details>`;
 const tglNum = (v, k) => (v == null ? '–' : /avg/i.test(k) ? Math.round(v) : (k === 'hammerPointsDifferential' && v > 0 ? `+${v}` : v));
 function tglTopLine(m) {
   const ms = S.tglStats && S.tglStats.matches && S.tglStats.matches[m.id];
@@ -1377,16 +1390,17 @@ function tglStatsCard(s, own) {
     const rows = T.TGL_TEAMS.map((t) => ({ t, v: (st.teams || {})[t.id] || {}, d: own.get(t.id) })).sort((a, b) => (b.v[k] ?? -1e9) - (a.v[k] ?? -1e9) || a.t.short.localeCompare(b.t.short));
     body = `<table class="tgl-st"><thead><tr><th class="l">Team</th>${TGL_TEAM_COLS.map(([c, l, title]) => `<th data-tglsort="${c}" title="${title}" class="${k === c ? 'on' : ''}">${l}</th>`).join('')}</tr></thead>
       <tbody>${rows.map((r) => `<tr class="${r.d && r.d === S.me ? 'me' : ''}"><td class="l tgl-st-tcell" title="${esc(r.t.name)}"><span class="tgl-st-team">${esc(r.t.short)}</span>${r.d ? `<span class="tgl-st-dg">${esc(r.d)}</span>` : ''}</td>${TGL_TEAM_COLS.map(([c]) => `<td class="num ${k === c ? 'on' : ''}">${tglNum(r.v[c], c)}</td>`).join('')}</tr>`).join('')}</tbody></table>
-      <div class="note">Pts points won · HW holes won · Thr hammers thrown · H-W / H-L hammers won / lost · H± hammer points differential.</div>`;
+      ${aboutChip('tgl-st-teams', `<p><b>Season totals for each TGL team</b>, sorted by points. Tap a column to sort by it.</p><ul>${TGL_TEAM_COLS.map(([, l, t]) => `<li><b>${l}</b>: ${t}</li>`).join('')}</ul><p>Badges show which Degen drafted each team.</p>`)}`;
   } else {
     const k = S.tglStSortP || 'holePointsWon';
     const ds = S.tglStDegens || [];
     const rows = Object.values(st.players || {}).map((p) => ({ p, d: own.get(p.team) })).filter((r) => !ds.length || ds.includes(r.d))
       .sort((a, b) => (b.p.v[k] ?? -1e9) - (a.p.v[k] ?? -1e9) || a.p.name.localeCompare(b.p.name));
     body = `<div class="filters">${[['all', 'All'], ...S.config.degens.map((d) => [d, d])].map(([x, l]) => `<button type="button" data-tglstdeg="${x}" aria-pressed="${x === 'all' ? !ds.length : ds.includes(x)}">${l}</button>`).join('')}</div>
-      <table class="tgl-st"><thead><tr><th class="l">Player</th>${TGL_PLAYER_COLS.map(([c, l, title]) => `<th data-tglsort="${c}" title="${title}" class="${k === c ? 'on' : ''}">${l}</th>`).join('')}</tr></thead>
-      <tbody>${rows.map((r) => `<tr class="${r.d && r.d === S.me ? 'me' : ''}"><td class="l" title="${esc(r.p.name)}">${esc(shortName(r.p.name))} <span class="faint tgl-st-abbr">${esc(r.p.team)}</span></td>${TGL_PLAYER_COLS.map(([c]) => `<td class="num ${k === c ? 'on' : ''}">${tglNum(r.p.v[c], c)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${TGL_PLAYER_COLS.length + 1}" class="empty">No players yet.</td></tr>`}</tbody></table>
-      <div class="note">Pts total points won · HW holes won · Tri / Sgl points in Triples / Singles · Drive avg driver distance. Tap a column to sort.</div>`;
+      <div class="tgl-st-scroll"><table class="tgl-st tgl-st-players"><thead><tr><th class="l sticky">Player</th>${TGL_PLAYER_COLS.map(([c, l, title]) => `<th data-tglsort="${c}" title="${title}" class="${k === c ? 'on' : ''}">${l}</th>`).join('')}</tr></thead>
+      <tbody>${rows.map((r) => `<tr class="${r.d && r.d === S.me ? 'me' : ''}"><td class="l sticky" title="${esc(r.p.name)}">${esc(shortName(r.p.name))} <span class="faint tgl-st-abbr">${esc(r.p.team)}</span></td>${TGL_PLAYER_COLS.map(([c]) => `<td class="num ${k === c ? 'on' : ''}">${isPctCol(c) ? tglPct(r.p, c) : tglNum(r.p.v[c], c)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${TGL_PLAYER_COLS.length + 1}" class="empty">No players yet.</td></tr>`}</tbody></table></div>
+      <div class="tgl-st-slider"><span class="faint">◀</span><input type="range" min="0" max="100" value="${S.tglStScroll || 0}" id="tglStSlide" aria-label="Scroll the player stats sideways"><span class="faint">▶</span></div>
+      ${aboutChip('tgl-st-players', `<p><b>Season stats for every TGL player.</b> Swipe the table sideways for more columns; the player column stays put. Tap a column to sort, or use the Degen chips to show one Degen's team.</p><ul>${TGL_PLAYER_COLS.map(([, l, t]) => `<li><b>${l}</b>: ${t}${isPctCol(l) ? '' : ''}</li>`).join('')}</ul><p>Percent columns are % of attempts; dashes mean no attempts yet.</p>`)}`;
   }
   return `<section class="card"><div class="card-h"><h2>TGL Stats</h2><span class="right faint" style="font-size:12px">${st && st.ts ? `Updated ${new Date(st.ts).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : ''}</span></div>
     <div class="filters tgl-st-view">${[['teams', 'Teams'], ['players', 'Players']].map(([v, l]) => `<button type="button" data-tglstview="${v}" aria-pressed="${view === v}">${l}</button>`).join('')}</div>
@@ -1791,6 +1805,12 @@ function render() {
   document.documentElement.classList.toggle('overlay-open', !!(S.teamsExpanded || S.card || S.watch || S.skillSheet) && S.route.tab === 'week');
   view.innerHTML = S.route.tab === 'money' ? renderMoney() : S.route.tab === 'schedule' ? renderSchedule() : S.route.tab === 'stats' ? renderStats() : S.route.tab === 'tgl' ? renderTgl() : S.route.tab === 'admin' ? renderAdmin() : renderWeek();
   if (S.route.tab === 'week' || S.route.tab === 'stats' || S.route.tab === 'tgl') decorateCollapsibles(view);
+  // TGL player stats: restore the sideways position and keep the slider in step with swipes.
+  const tbox = view.querySelector('.tgl-st-scroll'), tsl = view.querySelector('#tglStSlide');
+  if (tbox && tsl) {
+    tbox.scrollLeft = ((tbox.scrollWidth - tbox.clientWidth) * (S.tglStScroll || 0)) / 100;
+    tbox.addEventListener('scroll', () => { const max = tbox.scrollWidth - tbox.clientWidth; S.tglStScroll = max > 0 ? Math.round((100 * tbox.scrollLeft) / max) : 0; tsl.value = S.tglStScroll; }, { passive: true });
+  }
   for (const [id, v] of dirty) {
     const el = document.getElementById(id);
     if (!el || ['draftSearch', 'lbSearch', 'statsSearch', 'pwSearch'].includes(id)) continue;
@@ -1804,7 +1824,10 @@ function render() {
 }
 
 // Remember whether the scorecard's Skill ratings section is open across refreshes.
-document.addEventListener('toggle', (e) => { if (e.target.classList && e.target.classList.contains('sk-details')) S.skillsOpen = e.target.open; }, true);
+document.addEventListener('toggle', (e) => {
+  if (e.target.classList && e.target.classList.contains('sk-details')) S.skillsOpen = e.target.open;
+  if (e.target.dataset && e.target.dataset.about) { S.aboutOpen = { ...(S.aboutOpen || {}), [e.target.dataset.about]: e.target.open }; }
+}, true);
 
 document.addEventListener('click', async (e) => {
   const tap = e.target.closest('[data-card]');
@@ -2023,6 +2046,12 @@ document.addEventListener('click', async (e) => {
 const num = (v) => (String(v).trim() === '' ? null : Number(v));
 
 document.addEventListener('input', (e) => {
+  if (e.target.id === 'tglStSlide') {
+    const box = $('.tgl-st-scroll');
+    S.tglStScroll = Number(e.target.value);
+    if (box) box.scrollLeft = ((box.scrollWidth - box.clientWidth) * S.tglStScroll) / 100;
+    return;
+  }
   if (e.target.dataset && e.target.dataset.tv != null) { S.tvDraft = S.tvDraft || {}; S.tvDraft[S.adminWeek] = readTvRows(); }
   if (e.target.dataset && e.target.dataset.ms != null) {
     S.msDraft = S.msDraft || {};

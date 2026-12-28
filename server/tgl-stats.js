@@ -21,6 +21,10 @@ export const STAT_PAGES = [
   ['player', 'triplesHoles', 'triplesHolePointsWon'],
   ['player', 'singlesHoles', 'singlesHolePointsWon'],
   ['player', 'driverDistance', 'avgDriverTotalYards'],
+  ['player', 'firConsistencyFull', 'firConsistency'],
+  ['player', 'girConsistencyFull', 'girConsistency'],
+  ['player', 'scramblingCapabilityFull', 'scramblingCapability'],
+  ['player', 'puttEfficiency', 'shortPuttEfficiency'],
 ];
 
 export const pageUrl = (who, stat, sortBy, seasonId = TGL_SEASON_ID) =>
@@ -46,11 +50,12 @@ export function buildSnapshot(pages) {
     for (const r of rows) {
       const team = teamOf(r);
       if (!team) continue;
-      const vals = {};
-      for (const v of r.values || []) if (v && v.id) vals[v.id] = num(v.value);
+      const vals = {}, disp = {};
+      for (const v of r.values || []) if (v && v.id) { vals[v.id] = num(v.value); if (v.displayValue != null && v.displayValue !== '-') disp[v.id] = String(v.displayValue); }
       if (r.playerId != null) {
-        const p = (players[r.playerId] ||= { name: `${r.playerFirstName || ''} ${r.playerLastName || ''}`.trim(), team, v: {} });
+        const p = (players[r.playerId] ||= { name: `${r.playerFirstName || ''} ${r.playerLastName || ''}`.trim(), team, v: {}, d: {} });
         Object.assign(p.v, vals);
+        Object.assign(p.d, disp);
       } else {
         Object.assign((teams[team] ||= {}), vals);
       }
