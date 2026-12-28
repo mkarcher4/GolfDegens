@@ -1350,7 +1350,7 @@ function syncTgl(force) {
 
 // ── TGL Stats (tglgolf.com season totals, refreshed after each match) ──
 const TGL_TEAM_COLS = [
-  ['holesWon', 'HW', 'Holes won'], ['pointsWon', 'Pts', 'Points won'], ['hammersUsedCount', 'Thr', 'Hammers thrown'],
+  ['pointsWon', 'Pts', 'Points won'], ['holesWon', 'HW', 'Holes won'], ['hammersUsedCount', 'Thr', 'Hammers thrown'],
   ['hammerWinCount', 'H-W', 'Hammers won'], ['hammerLossCount', 'H-L', 'Hammers lost'], ['hammerPointsDifferential', 'H±', 'Hammer points differential'],
 ];
 const TGL_PLAYER_COLS = [
@@ -1373,11 +1373,11 @@ function tglStatsCard(s, own) {
   if (!st || (!st.teams && !st.players)) {
     body = `<div class="empty">Stats load from tglgolf.com after each final match.${st && st.error ? `<br><span class="faint">Last try: ${esc(st.error)}</span>` : ''}</div>`;
   } else if (view === 'teams') {
-    const k = S.tglStSortT || 'holesWon';
+    const k = S.tglStSortT || 'pointsWon';
     const rows = T.TGL_TEAMS.map((t) => ({ t, v: (st.teams || {})[t.id] || {}, d: own.get(t.id) })).sort((a, b) => (b.v[k] ?? -1e9) - (a.v[k] ?? -1e9) || a.t.short.localeCompare(b.t.short));
     body = `<table class="tgl-st"><thead><tr><th class="l">Team</th>${TGL_TEAM_COLS.map(([c, l, title]) => `<th data-tglsort="${c}" title="${title}" class="${k === c ? 'on' : ''}">${l}</th>`).join('')}</tr></thead>
-      <tbody>${rows.map((r) => `<tr class="${r.d && r.d === S.me ? 'me' : ''}"><td class="l" title="${esc(r.t.name)}"><span class="tgl-st-team">${esc(r.t.id)}</span>${r.d ? degenTag(r.d) : '<span class="faint tgl-st-abbr">undrafted</span>'}</td>${TGL_TEAM_COLS.map(([c]) => `<td class="num ${k === c ? 'on' : ''}">${tglNum(r.v[c], c)}</td>`).join('')}</tr>`).join('')}</tbody></table>
-      <div class="note">HW holes won · Pts points won · Thr hammers thrown · H-W / H-L hammers won / lost · H± hammer points differential.</div>`;
+      <tbody>${rows.map((r) => `<tr class="${r.d && r.d === S.me ? 'me' : ''}"><td class="l tgl-st-tcell" title="${esc(r.t.name)}"><span class="tgl-st-team">${esc(r.t.short)}</span>${r.d ? `<span class="tgl-st-dg">${esc(r.d)}</span>` : ''}</td>${TGL_TEAM_COLS.map(([c]) => `<td class="num ${k === c ? 'on' : ''}">${tglNum(r.v[c], c)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+      <div class="note">Pts points won · HW holes won · Thr hammers thrown · H-W / H-L hammers won / lost · H± hammer points differential.</div>`;
   } else {
     const k = S.tglStSortP || 'holePointsWon';
     const ds = S.tglStDegens || [];

@@ -770,3 +770,10 @@ button.tgl-side { cursor: pointer; }
 .tgl-st-team { font-weight: 700; margin-right: 6px; }
 .tgl-st-abbr { font-size: 11px; }
 .tgl-top { font-size: 12px; margin-top: 5px; }
+
+/* TGL Stats team cell: full team name + Degen initials, fitted */
+.tgl-st td.tgl-st-tcell { white-space: normal; line-height: 1.15; overflow: visible; }
+.tgl-st-tcell .tgl-st-team { font-weight: 700; font-size: 12.5px; margin-right: 4px; }
+.tgl-st-dg { display: inline-block; font-size: 10px; font-weight: 800; line-height: 1; padding: 2px 4px; border-radius: 4px; background: #E8EEF7; color: var(--navy); vertical-align: 1px; }
+tr.me .tgl-st-dg { background: var(--navy); color: #fff; }
+.tgl-st th.l, .tgl-st td.l { width: 36%; padding-left: 10px; }
