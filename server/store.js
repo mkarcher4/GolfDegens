@@ -24,7 +24,7 @@ async function redis(cmds) {
 }
 
 // ── memory fallback ──
-const DEV_FILE = path.join(process.cwd(), '.data', 'dev-store.json');
+const DEV_FILE = process.env.DEV_STORE_FILE ? path.resolve(process.env.DEV_STORE_FILE) : path.join(process.cwd(), '.data', 'dev-store.json');
 let mem = null;
 function memory() {
   if (!mem) {

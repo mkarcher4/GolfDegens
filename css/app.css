@@ -813,3 +813,13 @@ tr.me .tgl-st-dg { background: var(--navy); color: #fff; }
 .tgl-st td.tgl-st-tcell { white-space: nowrap; overflow: visible; }
 .tgl-st-tcell .tgl-st-team { font-size: 12.5px; margin-right: 3px; letter-spacing: -.1px; }
 .tgl-st-dg { font-size: 9.5px; padding: 2px 3px; }
+/* Phones: give the golfer name more room in the Degen Leaderboard */
+@media (max-width: 420px) {
+  .lb-table col.c-pos { width: 32px; }
+  .lb-table col.c-score { width: 46px; }
+  .lb-table col.c-degen { width: 58px; }
+  .lb-table col.c-today { width: 42px; }
+  .lb-table col.c-thru { width: 36px; }
+  .lb-table td.golfer-cell { font-size: 13px; letter-spacing: -.15px; }
+  .lb-table th:first-child, .lb-table td:first-child { padding-left: 6px; }
+}

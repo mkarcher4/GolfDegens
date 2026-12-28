@@ -61,10 +61,12 @@ jobs:
 
             1. Run: git diff ${{ github.event.before }}..${{ github.sha }} -- . ':(exclude)*.md' ':(exclude)test/fixtures'
                (if that fails, use: git show ${{ github.sha }}).
-            2. Look ONLY at the changed lines and what they directly touch. Spend at most a few minutes.
+            2. Skim docs/PRODUCT.md, docs/DESIGN.md and docs/SECURITY.md (league rules, design decisions, threat model).
+               Look ONLY at the changed lines and what they directly touch. Spend at most a few minutes.
             3. Report only real problems a user would hit: wrong math or money, crashes, broken pages,
-               data loss, security holes (leaked PINs/keys, missing Commish PIN checks), or a test that
-               no longer matches the code. Ignore style, naming, formatting and "nice to have" ideas.
+               data loss, security holes (leaked PINs/keys, missing Commish PIN checks), a test that
+               no longer matches the code, or a clear break from a rule in docs/ (e.g. TGL money leaking into
+               season money, an override being overwritten, a table that no longer fits a phone). Ignore style, naming, formatting and "nice to have" ideas.
             4. Test results for this push: ${{ needs.test.result }}. If tests failed, say which part of
                the diff most likely caused it.
 
