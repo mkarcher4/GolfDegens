@@ -1456,7 +1456,12 @@ function renderTgl() {
         <td>${r.degen ? degenTag(r.degen) : '<span class="undrafted">—</span>'}</td><td>${esc(T.teamById(r.team).short)}${anyPo && (r.pw || r.pl) ? ` <span class="faint num">(${r.pw}-${r.pl})</span>` : ''}</td>
         <td class="num">${r.w}</td><td class="num">${r.l}</td><td class="num"><b>${r.pts}</b></td>
         <td class="num">${r.degen ? money(r.matchNet) : '–'}</td><td class="num"><b>${r.degen ? money(r.net) : '–'}</b></td></tr>`).join('')}</tbody></table>
-    <div class="note">3 points per regular-season win${anyPo ? '; playoff record in brackets' : ''}. Bets: ${money(s.stake)} from the loser to the winner in every match between two Degens’ teams (playoffs too). Net adds the SoFi Cup payout: the champion’s Degen collects the Tier 1 stake (${money(st.champStake)}) from each other Degen. TGL money is separate from the season money.</div>
+    ${aboutChip('tgl-standings', `<p><b>Each Degen's TGL team</b>, ranked by points, then wins.</p><ul>
+      <li><b>W / L</b>: regular-season wins and losses${anyPo ? ' (playoff record in brackets next to the team)' : ''}</li>
+      <li><b>Pts</b>: 3 points per regular-season win</li>
+      <li><b>Bets</b>: ${money(s.stake)} from the loser to the winner in every match between two Degens' teams, playoffs included</li>
+      <li><b>Net</b>: Bets plus the SoFi Cup payout. The champion's Degen collects the Tier 1 stake (${money(st.champStake)}) from each other Degen</li></ul>
+      <p>The undrafted team is listed in grey: its matches count for W/L, with no bet. TGL money is separate from the season money.</p>`)}
   </section>`;
 
   html += tglStatsCard(s, own);
