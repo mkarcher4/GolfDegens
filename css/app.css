@@ -797,3 +797,4 @@ tr.me .tgl-st-dg { background: var(--navy); color: #fff; }
 
 .tgl-st-slider { display: flex; align-items: center; gap: 8px; padding: 8px 14px 2px; font-size: 11px; }
 .tgl-st-slider input[type=range] { flex: 1; accent-color: var(--navy); height: 20px; }
+.tgl-st-players { min-width: 760px; }

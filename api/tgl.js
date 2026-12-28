@@ -8,7 +8,7 @@ import * as T from '../js/tgl.js';
 import { loadConfig, bump, send, body, pinOk, isAdmin, wrap } from '../server/common.js';
 import { notifyDegen } from '../server/webpush.js';
 import { fetchTglEvents, mergeTglResults } from '../server/tgl-espn.js';
-import { fetchSnapshot, applySnapshot } from '../server/tgl-stats.js';
+import { fetchSnapshot, applySnapshot, STATS_VERSION } from '../server/tgl-stats.js';
 
 export const TGL_STATS_KEY = 'gd:tglstats';
 const STATS_EVERY = 20 * 60 * 1000;
@@ -35,7 +35,8 @@ export async function syncStats(s, force) {
   const st = (await store.get(TGL_STATS_KEY)) || {};
   const pending = T.tglMatches(s).some((m) => m.winner && !(st.done || {})[m.id]);
   const age = Date.now() - (st.tried || 0);
-  if (!force && !(pending && age > STATS_EVERY) && !(age > 24 * 3600e3 && Object.keys(s.results || {}).length)) return { skipped: true };
+  const stale = st.version !== STATS_VERSION && Object.keys(s.results || {}).length && age > 60e3; // new columns added
+  if (!force && !stale && !(pending && age > STATS_EVERY) && !(age > 24 * 3600e3 && Object.keys(s.results || {}).length)) return { skipped: true };
   st.tried = Date.now();
   try {
     const snap = await fetchSnapshot();

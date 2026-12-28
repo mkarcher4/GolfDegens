@@ -1356,6 +1356,7 @@ const TGL_TEAM_COLS = [
 const TGL_PLAYER_COLS = [
   ['holePointsWon', 'Pts', 'Total points won'], ['holesWon', 'HW', 'Holes won'], ['triplesHolePointsWon', 'Tri', 'Points won in Triples (holes 1–9)'],
   ['singlesHolePointsWon', 'Sgl', 'Points won in Singles (holes 10–15)'], ['avgDriverTotalYards', 'Drive', 'Average driver distance (yards)'],
+  ['avgDriverClubSpeedMph', 'Swing', 'Average driver swing (club head) speed, mph'], ['avgDriverBallSpeedMph', 'Ball', 'Average driver ball speed, mph'],
   ['firConsistency', 'Fwy%', 'Fairways hit'], ['girConsistency', 'GIR%', 'Greens in regulation'], ['scramblingCapability', 'Scr%', 'Scrambling: par or better after missing the green'],
   ['shortPuttEfficiency', '0–10′', 'Putts made from 0–10 feet'], ['midPuttEfficiency', '10–30′', 'Putts made from 10–30 feet'], ['longPuttEfficiency', '30′+', 'Putts made from 30+ feet'],
 ];
@@ -1370,7 +1371,7 @@ function tglPct(p, k) {
 }
 // Small "About this table" chip that opens the column notes.
 const aboutChip = (key, html) => `<details class="about-chip" ${S.aboutOpen && S.aboutOpen[key] ? 'open' : ''} data-about="${key}"><summary>ⓘ About this table</summary><div class="about-body">${html}</div></details>`;
-const tglNum = (v, k) => (v == null ? '–' : /avg/i.test(k) ? Math.round(v) : (k === 'hammerPointsDifferential' && v > 0 ? `+${v}` : v));
+const tglNum = (v, k) => (v == null ? '–' : /Mph$/.test(k) ? v.toFixed(1) : /avg/i.test(k) ? Math.round(v) : (k === 'hammerPointsDifferential' && v > 0 ? `+${v}` : v));
 function tglTopLine(m) {
   const ms = S.tglStats && S.tglStats.matches && S.tglStats.matches[m.id];
   if (!ms) return '';

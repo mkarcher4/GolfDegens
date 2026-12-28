@@ -21,11 +21,16 @@ export const STAT_PAGES = [
   ['player', 'triplesHoles', 'triplesHolePointsWon'],
   ['player', 'singlesHoles', 'singlesHolePointsWon'],
   ['player', 'driverDistance', 'avgDriverTotalYards'],
+  ['player', 'driverSwingSpeed', 'avgDriverClubSpeedMph'],
+  ['player', 'driverBallSpeed', 'avgDriverBallSpeedMph'],
   ['player', 'firConsistencyFull', 'firConsistency'],
   ['player', 'girConsistencyFull', 'girConsistency'],
   ['player', 'scramblingCapabilityFull', 'scramblingCapability'],
   ['player', 'puttEfficiency', 'shortPuttEfficiency'],
 ];
+
+// Changes whenever the list of pages changes, so the app re-reads the site right away.
+export const STATS_VERSION = STAT_PAGES.map((p) => p.join('.')).join('|');
 
 export const pageUrl = (who, stat, sortBy, seasonId = TGL_SEASON_ID) =>
   `${BASE}/${who}?stat=${stat}&scope=regular-season&sortBy=${sortBy}&sortDesc=true&seasonId=${seasonId}&league=tgl`;
@@ -129,6 +134,7 @@ export function applySnapshot(stats, snap, tglState) {
   st.players = snap.players;
   st.prev = { teams: snap.teams, players: snap.players };
   st.ts = Date.now();
+  st.version = STATS_VERSION;
   return st;
 }
 

@@ -125,3 +125,11 @@ test('TGL stats: read pages, merge teams/players, per-match numbers from snapsho
   st = S.applySnapshot(st, snap2, tgl);
   assert.equal(st.done.m2, undefined);
 });
+
+test('TGL stats version changes with the page list (forces a re-read when columns are added)', async () => {
+  const S = await import('../server/tgl-stats.js');
+  assert.ok(S.STATS_VERSION.includes('player.driverSwingSpeed.avgDriverClubSpeedMph'));
+  assert.ok(S.STATS_VERSION.includes('player.driverBallSpeed.avgDriverBallSpeedMph'));
+  const st = S.applySnapshot({}, { teams: {}, players: {} }, T.tglState({}));
+  assert.equal(st.version, S.STATS_VERSION);
+});
