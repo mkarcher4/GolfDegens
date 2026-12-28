@@ -798,3 +798,8 @@ tr.me .tgl-st-dg { background: var(--navy); color: #fff; }
 .tgl-st-slider { display: flex; align-items: center; gap: 8px; padding: 8px 14px 2px; font-size: 11px; }
 .tgl-st-slider input[type=range] { flex: 1; accent-color: var(--navy); height: 20px; }
 .tgl-st-players { min-width: 760px; }
+/* Player column: as wide as the longest name, no wider */
+.tgl-st-players th.l, .tgl-st-players td.l { width: 1%; min-width: 0; max-width: none; white-space: nowrap; overflow: visible; padding-left: 10px; padding-right: 8px; }
+.tgl-st-players .sticky { min-width: 0; max-width: none; }
+.tgl-st-players { min-width: 0; width: max-content; }
+.tgl-st-players th:not(.l), .tgl-st-players td:not(.l) { min-width: 42px; }
