@@ -1450,7 +1450,7 @@ function renderTgl() {
   const anyPo = st.rows.some((r) => r.pw || r.pl);
   html += `<section class="card"><div class="card-h"><h2>TGL Standings</h2></div>
     ${st.champion ? `<div class="tgl-champ">🏆 SoFi Cup: <b>${esc(T.teamById(st.champion).name)}</b> ${st.champDegen ? `${degenTag(st.champDegen)} <span class="faint">+${money(st.champStake * (degens.length - 1))}</span>` : '<span class="faint">(undrafted, no payout)</span>'}</div>` : ''}
-    <table class="tgl-table"><colgroup><col style="width:15%"><col style="width:25%"><col style="width:9%"><col style="width:9%"><col style="width:11%"><col style="width:15%"><col style="width:16%"></colgroup>
+    <table class="tgl-table"><colgroup><col style="width:14%"><col style="width:34%"><col style="width:8%"><col style="width:8%"><col style="width:10%"><col style="width:13%"><col style="width:13%"></colgroup>
       <thead><tr><th>Degen</th><th>Team</th><th>W</th><th>L</th><th>Pts</th><th>Bets</th><th>Net</th></tr></thead>
       <tbody>${st.rows.map((r) => `<tr class="${r.degen === S.me ? 'me' : ''} ${r.degen ? '' : 'undrafted-row'} ${st.champion === r.team ? 'champ-row' : ''}">
         <td>${r.degen ? degenTag(r.degen) : '<span class="undrafted">—</span>'}</td><td>${esc(T.teamById(r.team).short)}${anyPo && (r.pw || r.pl) ? ` <span class="faint num">(${r.pw}-${r.pl})</span>` : ''}</td>

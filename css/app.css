@@ -803,4 +803,7 @@ tr.me .tgl-st-dg { background: var(--navy); color: #fff; }
 .tgl-st-players .sticky { min-width: 0; max-width: none; }
 .tgl-st-players { min-width: 0; width: max-content; }
 .tgl-st-players th:not(.l), .tgl-st-players td:not(.l) { min-width: 42px; }
-.tgl-table td:nth-child(2) { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; font-weight: 600; }
+.tgl-table td:nth-child(2) { white-space: nowrap; overflow: visible; text-overflow: clip; font-weight: 600; font-size: 13px; letter-spacing: -.1px; }
+.tgl-table th, .tgl-table td { padding-left: 2px; padding-right: 2px; }
+.tgl-table td:first-child, .tgl-table th:first-child { padding-left: 6px; }
+@media (max-width: 370px) { .tgl-table td:nth-child(2) { font-size: 12.5px; } .tgl-table td { font-size: 13px; } }
