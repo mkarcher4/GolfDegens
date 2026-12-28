@@ -807,3 +807,9 @@ tr.me .tgl-st-dg { background: var(--navy); color: #fff; }
 .tgl-table th, .tgl-table td { padding-left: 2px; padding-right: 2px; }
 .tgl-table td:first-child, .tgl-table th:first-child { padding-left: 6px; }
 @media (max-width: 370px) { .tgl-table td:nth-child(2) { font-size: 12.5px; } .tgl-table td { font-size: 13px; } }
+/* TGL Stats teams: team name + Degen chip on one line */
+.tgl-st:not(.tgl-st-players) th.l, .tgl-st:not(.tgl-st-players) td.l { width: 43%; padding-left: 8px; padding-right: 2px; }
+.tgl-st:not(.tgl-st-players) th:not(.l), .tgl-st:not(.tgl-st-players) td:not(.l) { padding-left: 1px; padding-right: 1px; }
+.tgl-st td.tgl-st-tcell { white-space: nowrap; overflow: visible; }
+.tgl-st-tcell .tgl-st-team { font-size: 12.5px; margin-right: 3px; letter-spacing: -.1px; }
+.tgl-st-dg { font-size: 9.5px; padding: 2px 3px; }
