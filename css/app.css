@@ -803,3 +803,4 @@ tr.me .tgl-st-dg { background: var(--navy); color: #fff; }
 .tgl-st-players .sticky { min-width: 0; max-width: none; }
 .tgl-st-players { min-width: 0; width: max-content; }
 .tgl-st-players th:not(.l), .tgl-st-players td:not(.l) { min-width: 42px; }
+.tgl-table td:nth-child(2) { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; font-weight: 600; }

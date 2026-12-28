@@ -82,10 +82,10 @@ test('final alerts: winner and loser Degens each get one, with score and bet; ne
   const a = T.finalAlerts(s);
   const m1 = a.filter((x) => x.id === 'm1' && x.degen);   // BOS (CC) vs undrafted MOT: only CC, no bet
   assert.deepEqual(m1.map((x) => x.degen), ['CC']);
-  assert.equal(m1[0].payload.body, 'Boston beat Motor City 7–5.');
+  assert.equal(m1[0].payload.body, 'Boston Common beat Motor City 7–5.');
   const m2 = a.filter((x) => x.id === 'm2' && x.degen);   // JUP (MM) 3 – LA (MK) 4
   assert.deepEqual(m2.map((x) => [x.degen, x.payload.title]), [['MK', 'TGL final: you won 🏆'], ['MM', 'TGL final: you lost']]);
-  assert.equal(m2[0].payload.body, 'Los Angeles beat Jupiter 4–3. +$5 from MM.');
+  assert.equal(m2[0].payload.body, 'Los Angeles beat Jupiter Links 4–3. +$5 from MM.');
   s.alerted = { m1: true, m2: true };
   assert.deepEqual(T.finalAlerts(s), []);
 });
