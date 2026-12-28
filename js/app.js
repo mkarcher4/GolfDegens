@@ -1358,7 +1358,7 @@ const TGL_PLAYER_COLS = [
   ['singlesHolePointsWon', 'Sgl', 'Points won in Singles (holes 10–15)'], ['avgDriverTotalYards', 'Drive', 'Average driver distance (yards)'],
   ['avgDriverClubSpeedMph', 'Swing', 'Average driver swing (club head) speed, mph'], ['avgDriverBallSpeedMph', 'Ball', 'Average driver ball speed, mph'],
   ['firConsistency', 'Fwy%', 'Fairways hit'], ['girConsistency', 'GIR%', 'Greens in regulation'], ['scramblingCapability', 'Scr%', 'Scrambling: par or better after missing the green'],
-  ['shortPuttEfficiency', '0–10′', 'Putts made from 0–10 feet'], ['midPuttEfficiency', '10–30′', 'Putts made from 10–30 feet'], ['longPuttEfficiency', '30′+', 'Putts made from 30+ feet'],
+  ['shortPuttEfficiency', '0–10′%', 'Putts made from 0–10 feet (%)'], ['midPuttEfficiency', '10–30′%', 'Putts made from 10–30 feet (%)'], ['longPuttEfficiency', '30′+%', 'Putts made from 30+ feet (%)'],
 ];
 const isPctCol = (k) => /Consistency|Capability|Efficiency/.test(k);
 // Percent stats: use the site's own display ("80.0 %") when there is one; otherwise format the number.
