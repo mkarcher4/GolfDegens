@@ -758,3 +758,15 @@ button.tgl-side { cursor: pointer; }
 
 .tgl-odds { font-size: 12px; font-weight: 700; color: var(--navy); background: #E8EEF7; border-radius: 6px; padding: 1px 6px; margin-left: 6px; vertical-align: 1px; }
 .tgl-m2 .vs.tgl-score { color: var(--navy); font-weight: 800; font-size: 14px; }
+
+/* TGL Stats */
+.tgl-st { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.tgl-st th, .tgl-st td { text-align: center; padding: 7px 3px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tgl-st th { font-size: 12px; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.tgl-st th.l, .tgl-st td.l { text-align: left; width: 34%; padding-left: 12px; }
+.tgl-st td { border-top: 1px solid var(--line); }
+.tgl-st th.on { background: var(--navy); color: #fff; }
+.tgl-st td.on { font-weight: 800; }
+.tgl-st-team { font-weight: 700; margin-right: 6px; }
+.tgl-st-abbr { font-size: 11px; }
+.tgl-top { font-size: 12px; margin-top: 5px; }

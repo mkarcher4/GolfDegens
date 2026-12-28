@@ -13,6 +13,8 @@ export default wrap(async (req, res) => {
   const schedule = await loadSchedule(config);
   const out = { ver, config, schedule: { rows: schedule.rows, year: schedule.year }, storage: store.usingRedis ? 'redis' : 'memory' };
   out.tgl = (await store.get('gd:tgl')) || null;
+  const tglStats = await store.get('gd:tglstats');
+  if (tglStats) { const { prev, done, ...rest } = tglStats; out.tglStats = rest; }
   if (q.all) out.weeks = await loadAllWeeks(schedule.tournaments);
   else if (q.week) out.week = await loadWeek(Number(q.week));
   send(res, 200, out);

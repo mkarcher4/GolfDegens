@@ -8,6 +8,10 @@ import * as T from '../js/tgl.js';
 import { loadConfig, bump, send, body, pinOk, isAdmin, wrap } from '../server/common.js';
 import { notifyDegen } from '../server/webpush.js';
 import { fetchTglEvents, mergeTglResults } from '../server/tgl-espn.js';
+import { fetchSnapshot, applySnapshot } from '../server/tgl-stats.js';
+
+export const TGL_STATS_KEY = 'gd:tglstats';
+const STATS_EVERY = 20 * 60 * 1000;
 
 const SYNC_EVERY = 10 * 60 * 1000;
 
@@ -26,6 +30,26 @@ export const TGL_KEY = 'gd:tgl';
 const teamOk = (id) => !!T.teamById(id);
 
 // GET /api/tgl?sync=1 — pull results from ESPN (at most every 10 minutes unless the Commish forces it).
+// Refresh TGL stats from tglgolf.com when a final match still needs its stats (or daily otherwise).
+export async function syncStats(s, force) {
+  const st = (await store.get(TGL_STATS_KEY)) || {};
+  const pending = T.tglMatches(s).some((m) => m.winner && !(st.done || {})[m.id]);
+  const age = Date.now() - (st.tried || 0);
+  if (!force && !(pending && age > STATS_EVERY) && !(age > 24 * 3600e3 && Object.keys(s.results || {}).length)) return { skipped: true };
+  st.tried = Date.now();
+  try {
+    const snap = await fetchSnapshot();
+    const next = applySnapshot(st, snap, s);
+    next.tried = st.tried; next.error = null;
+    await store.set(TGL_STATS_KEY, next);
+    return { ok: true, matches: Object.keys(next.matches || {}).length };
+  } catch (e) {
+    st.error = e.message;
+    await store.set(TGL_STATS_KEY, st);
+    return { error: e.message };
+  }
+}
+
 export async function sync(s, force) {
   if (!force && Date.now() - (s.syncedAt || 0) < SYNC_EVERY) return { changes: [], skipped: true };
   s.syncedAt = Date.now();
@@ -51,7 +75,9 @@ export default wrap(async (req, res) => {
     const force = q.force === '1' && isAdmin(q.pin);
     const out = await sync(s, force);
     if (!out.skipped) { await sendFinalAlerts(s); await store.set(TGL_KEY, s); if (out.changes.length) await bump(); }
-    return send(res, 200, { ok: true, tgl: s, changes: out.changes, error: out.error || null });
+    const stats = await syncStats(s, force);
+    if (stats.ok) await bump();
+    return send(res, 200, { ok: true, tgl: s, changes: out.changes, error: out.error || null, stats });
   }
   if (req.method !== 'POST') return send(res, 405, { error: 'GET or POST only' });
   const b = await body(req);

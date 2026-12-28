@@ -107,6 +107,7 @@ async function loadAll() {
   S.tournaments = L.parseSchedule(d.schedule.rows, d.schedule.year);
   S.weeks = d.weeks || {};
   S.tgl = T.tglState(d.tgl);
+  S.tglStats = d.tglStats || null;
   S.ver = d.ver;
   S.storage = d.storage;
   S._season = null;
@@ -1346,6 +1347,53 @@ function syncTgl(force) {
     .catch((e) => { if (force) toast(e.message, true); })
     .finally(() => { S.tglSyncing = false; if (S.route.tab === 'tgl') render(); });
 }
+
+// ── TGL Stats (tglgolf.com season totals, refreshed after each match) ──
+const TGL_TEAM_COLS = [
+  ['holesWon', 'HW', 'Holes won'], ['pointsWon', 'Pts', 'Points won'], ['hammersUsedCount', 'Thr', 'Hammers thrown'],
+  ['hammerWinCount', 'H-W', 'Hammers won'], ['hammerLossCount', 'H-L', 'Hammers lost'], ['hammerPointsDifferential', 'H±', 'Hammer points differential'],
+];
+const TGL_PLAYER_COLS = [
+  ['holePointsWon', 'Pts', 'Total points won'], ['holesWon', 'HW', 'Holes won'], ['triplesHolePointsWon', 'Tri', 'Triples points'],
+  ['singlesHolePointsWon', 'Sgl', 'Singles points'], ['avgDriverTotalYards', 'Drive', 'Avg driver distance (yds)'],
+];
+const tglNum = (v, k) => (v == null ? '–' : /avg/i.test(k) ? Math.round(v) : (k === 'hammerPointsDifferential' && v > 0 ? `+${v}` : v));
+function tglTopLine(m) {
+  const ms = S.tglStats && S.tglStats.matches && S.tglStats.matches[m.id];
+  if (!ms) return '';
+  const ps = Object.values(ms.players || {}).map((p) => ({ name: p.name, pts: p.holePointsWon || 0 })).filter((p) => p.pts > 0);
+  const best = Math.max(0, ...ps.map((p) => p.pts));
+  if (!best) return '';
+  return `<div class="tgl-top faint">Top: ${ps.filter((p) => p.pts === best).map((p) => `<b>${esc(shortName(p.name))}</b>`).join(', ')} · ${best} pt${best === 1 ? '' : 's'}</div>`;
+}
+function tglStatsCard(s, own) {
+  const st = S.tglStats;
+  const view = S.tglStView || 'teams';
+  let body = '';
+  if (!st || (!st.teams && !st.players)) {
+    body = `<div class="empty">Stats load from tglgolf.com after each final match.${st && st.error ? `<br><span class="faint">Last try: ${esc(st.error)}</span>` : ''}</div>`;
+  } else if (view === 'teams') {
+    const k = S.tglStSortT || 'holesWon';
+    const rows = T.TGL_TEAMS.map((t) => ({ t, v: (st.teams || {})[t.id] || {}, d: own.get(t.id) })).sort((a, b) => (b.v[k] ?? -1e9) - (a.v[k] ?? -1e9) || a.t.short.localeCompare(b.t.short));
+    body = `<table class="tgl-st"><thead><tr><th class="l">Team</th>${TGL_TEAM_COLS.map(([c, l, title]) => `<th data-tglsort="${c}" title="${title}" class="${k === c ? 'on' : ''}">${l}</th>`).join('')}</tr></thead>
+      <tbody>${rows.map((r) => `<tr class="${r.d && r.d === S.me ? 'me' : ''}"><td class="l" title="${esc(r.t.name)}"><span class="tgl-st-team">${esc(r.t.id)}</span>${r.d ? degenTag(r.d) : '<span class="faint tgl-st-abbr">undrafted</span>'}</td>${TGL_TEAM_COLS.map(([c]) => `<td class="num ${k === c ? 'on' : ''}">${tglNum(r.v[c], c)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+      <div class="note">HW holes won · Pts points won · Thr hammers thrown · H-W / H-L hammers won / lost · H± hammer points differential.</div>`;
+  } else {
+    const k = S.tglStSortP || 'holePointsWon';
+    const ds = S.tglStDegens || [];
+    const rows = Object.values(st.players || {}).map((p) => ({ p, d: own.get(p.team) })).filter((r) => !ds.length || ds.includes(r.d))
+      .sort((a, b) => (b.p.v[k] ?? -1e9) - (a.p.v[k] ?? -1e9) || a.p.name.localeCompare(b.p.name));
+    body = `<div class="filters">${[['all', 'All'], ...S.config.degens.map((d) => [d, d])].map(([x, l]) => `<button type="button" data-tglstdeg="${x}" aria-pressed="${x === 'all' ? !ds.length : ds.includes(x)}">${l}</button>`).join('')}</div>
+      <table class="tgl-st"><thead><tr><th class="l">Player</th>${TGL_PLAYER_COLS.map(([c, l, title]) => `<th data-tglsort="${c}" title="${title}" class="${k === c ? 'on' : ''}">${l}</th>`).join('')}</tr></thead>
+      <tbody>${rows.map((r) => `<tr class="${r.d && r.d === S.me ? 'me' : ''}"><td class="l" title="${esc(r.p.name)}">${esc(shortName(r.p.name))} <span class="faint tgl-st-abbr">${esc(r.p.team)}</span></td>${TGL_PLAYER_COLS.map(([c]) => `<td class="num ${k === c ? 'on' : ''}">${tglNum(r.p.v[c], c)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${TGL_PLAYER_COLS.length + 1}" class="empty">No players yet.</td></tr>`}</tbody></table>
+      <div class="note">Pts total points won · HW holes won · Tri / Sgl points in Triples / Singles · Drive avg driver distance. Tap a column to sort.</div>`;
+  }
+  return `<section class="card"><div class="card-h"><h2>TGL Stats</h2><span class="right faint" style="font-size:12px">${st && st.ts ? `Updated ${new Date(st.ts).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : ''}</span></div>
+    <div class="filters tgl-st-view">${[['teams', 'Teams'], ['players', 'Players']].map(([v, l]) => `<button type="button" data-tglstview="${v}" aria-pressed="${view === v}">${l}</button>`).join('')}</div>
+    ${body}
+    <div class="note">Source: tglgolf.com, 2027 regular season. Updated after each final match.</div></section>`;
+}
+
 function renderTgl() {
   syncTgl(false);
   const s = S.tgl || T.tglState();
@@ -1396,6 +1444,8 @@ function renderTgl() {
     <div class="note">3 points per regular-season win${anyPo ? '; playoff record in brackets' : ''}. Bets: ${money(s.stake)} from the loser to the winner in every match between two Degens’ teams (playoffs too). Net adds the SoFi Cup payout: the champion’s Degen collects the Tier 1 stake (${money(st.champStake)}) from each other Degen. TGL money is separate from the season money.</div>
   </section>`;
 
+  html += tglStatsCard(s, own);
+
   // Schedule
   const ms = T.tglMatches(s);
   const matchRow = (m) => {
@@ -1409,7 +1459,7 @@ function renderTgl() {
     const betTxt = m.bet ? (m.winner ? `<span class="tgl-bet done">${esc(m.winner === m.a ? m.da : m.db)} +${money(m.stake)}</span>` : `<span class="tgl-bet">${money(m.stake)} bet</span>`) : '';
     return `<div class="tgl-match ${m.winner ? 'final' : ''}">
       <div class="tgl-m1"><span>${m.playoff ? `<b>${esc(m.stage)}</b>` : `#${m.n}`} · ${esc(fmtTglDate(m))}${m.time ? ` · ${esc(m.time)}` : ''}${m.tv ? ` · ${esc(m.tv)}` : ''}</span>${betTxt}${admin && m.playoff ? ` <button type="button" class="linkish" data-tglrmpo="${m.id}">Remove</button>` : ''}</div>
-      <div class="tgl-m2">${side(m.a, m.da)}<span class="vs ${m.score ? 'tgl-score num' : ''}">${m.score ? `${m.score[0]}–${m.score[1]}` : 'vs'}</span>${side(m.b, m.db)}${src}</div></div>`;
+      <div class="tgl-m2">${side(m.a, m.da)}<span class="vs ${m.score ? 'tgl-score num' : ''}">${m.score ? `${m.score[0]}–${m.score[1]}` : 'vs'}</span>${side(m.b, m.db)}${src}</div>${tglTopLine(m)}</div>`;
   };
   const reg = ms.filter((m) => !m.playoff), po = ms.filter((m) => m.playoff);
   html += `<section class="card"><div class="card-h"><h2>TGL Schedule</h2><span class="right faint" style="font-size:12px">${reg.filter((m) => m.winner).length}/${reg.length} played</span></div>
@@ -1685,7 +1735,7 @@ function renderPickEditor(ds) {
 // Remembered on this phone.
 const COLLAPSIBLE = {
   'Tournament Scoring': 'scoring', 'MMGW Index': 'mmgw', 'First Round Leader': 'frl', 'Second Round Leader': 'r2l', 'Third Round Leader': 'r3l', 'Degen Leaderboard': 'lb',
-  'Golfer Draft History': 'st-history', 'Degen Profiles': 'st-profiles', 'Season Records': 'st-records', 'Past Winners': 'st-winners', 'Hole In Ones': 'st-hio', 'TGL Standings': 'tgl-standings', 'TGL Schedule': 'tgl-schedule', 'TGL Playoffs': 'tgl-playoffs', 'TGL Teams': 'tgl-teams',
+  'Golfer Draft History': 'st-history', 'Degen Profiles': 'st-profiles', 'Season Records': 'st-records', 'Past Winners': 'st-winners', 'Hole In Ones': 'st-hio', 'TGL Standings': 'tgl-standings', 'TGL Schedule': 'tgl-schedule', 'TGL Playoffs': 'tgl-playoffs', 'TGL Teams': 'tgl-teams', 'TGL Stats': 'tgl-stats',
 };
 // Titles that change with the season ("2027 Season Draft Tracker").
 const collapseKeyFor = (title) => COLLAPSIBLE[title] || (/Season Draft Tracker$/.test(title) ? 'st-tracker' : null);
@@ -1775,7 +1825,7 @@ document.addEventListener('click', async (e) => {
   if (e.target.closest('[data-close-watch]')) { S.watch = false; return render(); }
   const rt = e.target.closest('[data-card-round]');
   if (rt) { if (S.card) { S.card.round = Number(rt.dataset.cardRound); render(); } return; }
-  const el = e.target.closest('button, tr[data-week], .si[data-week], th[data-ssort], th[data-msort], th[data-pwsort]');
+  const el = e.target.closest('button, tr[data-week], .si[data-week], th[data-ssort], th[data-msort], th[data-pwsort], th[data-tglsort]');
   // Tapping a collapsible table's title row (not one of its buttons) folds it too.
   const ch = !el && e.target.closest('.card-h.collapsible');
   if (ch) { const k = ch.closest('section.card').dataset.collapse; if (k) toggleCollapse(k); return; }
@@ -1817,6 +1867,9 @@ document.addEventListener('click', async (e) => {
     return render();
   }
   if (el.id === 'tglSync') { syncTgl(true); return render(); }
+  if (el.dataset.tglstview) { S.tglStView = el.dataset.tglstview; return render(); }
+  if (el.dataset.tglstdeg) { S.tglStDegens = toggle(S.tglStDegens, el.dataset.tglstdeg); return render(); }
+  if (el.dataset.tglsort) { if ((S.tglStView || 'teams') === 'teams') S.tglStSortT = el.dataset.tglsort; else S.tglStSortP = el.dataset.tglsort; return render(); }
   if (el.dataset.tglwin || el.dataset.tglrmpo || ['tglSaveOrder', 'tglUndo', 'tglReset', 'tglPoAdd'].includes(el.id)) {
     const call = (body) => api('/api/tgl', { adminPin: S.adminPin, ...body }).then((d) => { S.tgl = T.tglState(d.tgl); if (d.msg) toast(d.msg); render(); }).catch((err) => toast(err.message, true));
     if (el.dataset.tglwin) { const m = T.tglMatches(S.tgl).find((x) => x.id === el.dataset.tglwin); return call({ action: 'setResult', id: m.id, winner: m.winner === el.dataset.team ? null : el.dataset.team }); }

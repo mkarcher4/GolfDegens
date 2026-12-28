@@ -89,3 +89,39 @@ test('final alerts: winner and loser Degens each get one, with score and bet; ne
   s.alerted = { m1: true, m2: true };
   assert.deepEqual(T.finalAlerts(s), []);
 });
+
+test('TGL stats: read pages, merge teams/players, per-match numbers from snapshot differences', async () => {
+  const S = await import('../server/tgl-stats.js');
+  const page = (rows) => `<html><script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ props: { pageProps: { pageData: { page: { pageContent: { stats: rows } } } } } })}</script></html>`;
+  const v = (o) => Object.entries(o).map(([id, value]) => ({ id, value, displayValue: String(value), rank: '1' }));
+  const p1 = page([
+    { playerId: 126, playerFirstName: 'Jackson', playerLastName: 'Koivun', teamName: 'Motor City Golf Club', teamAbbreviation: 'DET', values: v({ holesPlayedCount: 9, holePointsWon: 8 }) },
+    { playerId: 7, playerFirstName: 'Rory', playerLastName: 'McIlroy', teamName: 'Boston Common Golf', teamAbbreviation: 'BOS', values: v({ holesPlayedCount: 9, holePointsWon: 3 }) },
+  ]);
+  const p2 = page([
+    { teamName: 'Motor City Golf Club', teamAbbreviation: 'DET', values: v({ triplesHoleWinCount: 5, triplesHolePointsWon: 6, singlesHoleWinCount: 1, singlesHolePointsWon: 1, hammerWinCount: 2 }) },
+    { teamName: 'Boston Common Golf', teamAbbreviation: 'BOS', values: v({ triplesHoleWinCount: 2, triplesHolePointsWon: 3, singlesHoleWinCount: 1, singlesHolePointsWon: 2 }) },
+  ]);
+  assert.equal(S.readStatsPage(p1).length, 2);
+  assert.deepEqual(S.readStatsPage('<html>no data</html>'), []);
+  const snap = S.buildSnapshot([S.readStatsPage(p1), S.readStatsPage(p2)]);
+  assert.deepEqual([snap.teams.MOT.holesWon, snap.teams.MOT.pointsWon, snap.players[126].team], [6, 7, 'MOT']);
+
+  // m1 = BOS vs MOT, final. First snapshot gives the whole match.
+  const tgl = T.tglState({ results: { m1: 'MOT' } });
+  let st = S.applySnapshot({}, snap, tgl);
+  assert.equal(st.matches.m1.players[126].holePointsWon, 8);
+  assert.deepEqual(S.matchTopScorers(st.matches.m1).map((x) => x.name), ['Jackson Koivun']);
+
+  // Next match for MOT: only the new points count.
+  const snap2 = S.buildSnapshot([S.readStatsPage(p1.replace('"value":8', '"value":11')), S.readStatsPage(p2.replace('"value":5', '"value":8'))]);
+  tgl.results.m6 = 'MOT'; // m6 = MOT vs JUP
+  st = S.applySnapshot(st, snap2, tgl);
+  assert.equal(st.matches.m6.players[126].holePointsWon, 3);
+  assert.equal(st.matches.m1.players[126].holePointsWon, 8);   // unchanged
+
+  // A final whose stats haven't posted yet waits for the next sync.
+  tgl.results.m2 = 'LA';
+  st = S.applySnapshot(st, snap2, tgl);
+  assert.equal(st.done.m2, undefined);
+});
